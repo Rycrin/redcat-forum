@@ -441,9 +441,119 @@
         document.querySelectorAll('.channel-tab').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         loadPosts();
+	}
+	
+    async function loadPosts() {
+        const listEl = document.getElementById('postList');
+        let query = db.from('posts')
+            .select('*, profiles(username, role, perm_level)')
+            .order('is_pinned', { ascending: false })
+            .order('created_at', { ascending: false });
+
+        if (currentChannel !== 'all') {
+            query = query.eq('channel', currentChannel);
+        }
+
+        const { data: posts, error } = await query;
+        if (error) {
+            listEl.innerHTML = '<div class="card">載入失敗：' + error.message + '</div>';
+            return;
+        }
+        if (!posts || posts.length === 0) {
+            listEl.innerHTML = '<div class="card" style="text-align:center; color:var(--text-muted);">目前此頻道還沒有任何文章，快來搶頭香吧！</div>';
+            return;
+        }
+
+        listEl.innerHTML = posts.map(p => 
+            '<div class="post-item" onclick="viewPost(' + p.id + ')">' +
+                '<div class="post-tags">' +
+                    (p.is_pinned ? '<span class="tag-pin">📌 置頂</span>' : '') +
+                    (p.is_featured ? '<span class="tag-feat">⭐ 精華</span>' : '') +
+                    (p.awarded_coins > 0 ? '<span class="tag-feat" style="background:#e63946; color:#fff;">🐱 獲賞 ' + p.awarded_coins + ' 幣</span>' : '') +
+                    (p.rp_total > 0 ? '<span class="tag-feat" style="background:#d90429; color:#ffd166;">🧧 紅包活動</span>' : '') +
+                    '<span class="tag-chan">' + (CHANNEL_NAMES[p.channel] || p.channel) + '</span>' +
+                '</div>' +
+                '<div class="post-title">' + escapeHtml(p.title) + '</div>' +
+                '<div class="post-meta">' +
+                    renderRoleBadge(p.profiles?.role) +
+                    '<span>' + escapeHtml(p.profiles?.username || '未知玩家') + '</span>' +
+                    '<span>• ' + new Date(p.created_at).toLocaleString('zh-TW') + '</span>' +
+                    (p.image_url ? '<span>🖼️ 附圖</span>' : '') +
+                '</div>' +
+            '</div>'
+        ).join('');
     }
 
-    async function viewPost(postId) {
+    function openPostModal() {
+        if (!currentUser) {
+            showToast('遊客無權發文，請先註冊並登入會員！');
+            return openAuthModal('login');
+        }
+        document.getElementById('postModal').classList.add('open');
+    }
+
+    async function createPost() {
+        const channel = document.getElementById('postChannel').value;
+        const title = document.getElementById('postTitle').value.trim();
+        const content = document.getElementById('postContent').value.trim();
+        const fileInput = document.getElementById('postImage');
+        const btn = document.getElementById('submitPostBtn');
+        const rpTotal = parseInt(document.getElementById('rpTotal')?.value || '0', 10);
+        const rpCount = parseInt(document.getElementById('rpCount')?.value || '0', 10);
+
+        if (!title || !content) return showToast('請填寫標題與內容！');
+        if (rpTotal > 0 && rpCount <= 0) return showToast('設定紅包金額時，份數必須大於 0！');
+        if (rpTotal > 0 && rpTotal < rpCount) return showToast('紅包總金額不可小於紅包份數（每人至少需 1 枚）！');
+
+        btn.disabled = true;
+        btn.textContent = '發布中...';
+
+        let imageUrl = null;
+        if (fileInput.files.length > 0) {
+            const file = fileInput.files[0];
+            if (file.size > 5 * 1024 * 1024) {
+                btn.disabled = false; btn.textContent = '送出文章';
+                return showToast('圖片大小不可超過 5MB！');
+            }
+            const ext = file.name.split('.').pop();
+            const fileName = currentUser.id + '_' + Date.now() + '.' + ext;
+            const { error: upErr } = await db.storage.from('forum-images').upload(fileName, file);
+            if (upErr) {
+                btn.disabled = false; btn.textContent = '送出文章';
+                return showToast('圖片上傳失敗：' + upErr.message);
+            }
+            const { data: pubData } = db.storage.from('forum-images').getPublicUrl(fileName);
+            imageUrl = pubData.publicUrl;
+        }
+
+        const { error } = await db.from('posts').insert({
+            channel,
+            author_id: currentUser.id,
+            title,
+            content,
+            image_url: imageUrl,
+            rp_total: rpTotal,
+            rp_remaining: rpTotal,
+            rp_count: rpCount,
+            rp_left_count: rpCount
+        });
+
+        btn.disabled = false;
+        btn.textContent = '送出文章';
+
+        if (error) return showToast('發文受限：' + error.message);
+
+        document.getElementById('postTitle').value = '';
+        document.getElementById('postContent').value = '';
+        if (document.getElementById('rpTotal')) document.getElementById('rpTotal').value = '0';
+        if (document.getElementById('rpCount')) document.getElementById('rpCount').value = '0';
+        fileInput.value = '';
+        closeModal('postModal');
+        showToast('✅ 文章發布成功！');
+        await loadProfile();
+        updateUIByUser();
+        loadPosts();
+    }
         const { data: post } = await db.from('posts').select('*, profiles(username, role)').eq('id', postId).single();
         if (!post) return;
 
