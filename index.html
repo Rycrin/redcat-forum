@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>紅貓多元伺服器討論板</title>
+    <link rel="icon" type="image/png" href="./logo.png?v=1">
+    <script src="https://jsdelivr.net"></script>
+    <style>
+        :root {
+            --bg-dark: #0f0f13;
+            --bg-card: #181820;
+            --bg-hover: #22222d;
+            --border-color: #2d2d3a;
+            --accent-red: #e63946;
+            --accent-red-hover: #ff4d5a;
+            --accent-gold: #f4a261;
+            --text-main: #f1f1f5;
+            --text-muted: #9a9ab0;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; }
+        body { background-color: var(--bg-dark); color: var(--text-main); line-height: 1.6; }
+        a { color: inherit; text-decoration: none; }
+        button { cursor: pointer; border: none; border-radius: 6px; font-weight: bold; transition: 0.2s; }
+        input, textarea, select {
+            width: 100%; padding: 10px 12px; background: #121218; border: 1px solid var(--border-color);
+            color: var(--text-main); border-radius: 6px; outline: none; font-size: 14px;
+        }
+        input:focus, textarea:focus, select:focus { border-color: var(--accent-red); }
+
+        /* 頂部導覽列 */
+        header {
+            background: rgba(24, 24, 32, 0.95); border-bottom: 1px solid var(--border-color);
+            position: sticky; top: 0; z-index: 100; padding: 12px 24px;
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+        }
+        .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 900; color: var(--accent-red); letter-spacing: 1px; }
+        .brand span { color: var(--accent-gold); font-size: 14px; font-weight: normal; }
+        .user-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .btn-primary { background: var(--accent-red); color: #fff; padding: 8px 16px; }
+        .btn-primary:hover { background: var(--accent-red-hover); }
+        .btn-outline { background: transparent; border: 1px solid var(--border-color); color: var(--text-main); padding: 7px 14px; }
+        .btn-outline:hover { background: var(--bg-hover); }
+        .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+        /* 紅貓幣圖文樣式 */
+        .coin-badge {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: linear-gradient(135deg, #3a1218, #241418); border: 1px solid #8a2330;
+            padding: 5px 12px; border-radius: 20px; font-weight: bold; color: #ffccd5; font-size: 14px;
+        }
+        .redcat-coin-icon {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 22px; height: 22px; border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #ff5a67, #b31222);
+            border: 1.5px solid #ffd166; color: #ffd166; font-size: 11px; font-weight: 900;
+            box-shadow: 0 0 6px rgba(230, 57, 70, 0.7); flex-shrink: 0;
+        }
+
+        /* 身分組徽章 */
+        .role-badge {
+            display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+            border-radius: 4px; font-size: 12px; font-weight: bold;
+        }
+        .role-gm { background: rgba(230, 57, 70, 0.2); color: #ff6b78; border: 1px solid #e63946; }
+        .role-mod { background: rgba(244, 162, 97, 0.2); color: #f4a261; border: 1px solid #f4a261; }
+        .role-senior { background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid #a855f7; }
+        .role-vip { background: rgba(234, 179, 8, 0.2); color: #facc15; border: 1px solid #eab308; }
+        .role-player { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid #3b82f6; }
+        .role-guest { background: rgba(156, 163, 175, 0.2); color: #9ca3af; border: 1px solid #6b7280; }
+
+        /* 主容器佈局 */
+        .container { max-width: 1200px; margin: 24px auto; padding: 0 16px; display: grid; grid-template-columns: 1fr 320px; gap: 24px; }
+        @media (max-width: 860px) { .container { grid-template-columns: 1fr; } }
+
+        /* 頻道分類列 */
+        .channels { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+        .channel-tab {
+            background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-muted);
+            padding: 8px 16px; border-radius: 8px; font-size: 14px;
+        }
+        .channel-tab.active, .channel-tab:hover { background: var(--accent-red); color: #fff; border-color: var(--accent-red); }
+
+        /* 文章列表卡片 */
+        .card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+        .post-item {
+            background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px;
+            padding: 16px; margin-bottom: 12px; transition: 0.2s; cursor: pointer;
+        }
+        .post-item:hover { border-color: var(--accent-red); background: var(--bg-hover); }
+        .post-tags { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
+        .tag-pin { background: #e63946; color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 4px; }
+        .tag-feat { background: #eab308; color: #000; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+        .tag-chan { background: #2d2d3a; color: #cbd5e1; font-size: 11px; padding: 2px 8px; border-radius: 4px; }
+        .post-title { font-size: 17px; font-weight: bold; margin-bottom: 6px; color: #fff; }
+        .post-meta { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+        /* 側邊欄：簽到與規則 */
+        .checkin-box {
+            background: linear-gradient(160deg, #24161c 0%, #181820 100%);
+            border: 1px solid #6b212b; border-radius: 10px; padding: 18px; margin-bottom: 16px; text-align: center;
+        }
+        .checkin-btn {
+            width: 100%; padding: 12px; margin-top: 12px; font-size: 15px;
+            background: linear-gradient(90deg, #e63946, #d90429); color: #fff;
+            box-shadow: 0 4px 12px rgba(230, 57, 70, 0.35);
+        }
+        .checkin-btn:disabled { background: #333; color: #777; box-shadow: none; cursor: not-allowed; }
+        .info-list { list-style: none; font-size: 13px; color: var(--text-muted); }
+        .info-list li { padding: 6px 0; border-bottom: 1px dashed var(--border-color); }
+        .info-list li:last-child { border-bottom: none; }
+
+        /* 彈窗 Modal */
+        .modal {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.78);
+            z-index: 200; align-items: center; justify-content: center; padding: 16px;
+        }
+        .modal.open { display: flex; }
+        .modal-content {
+            background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px;
+            width: 100%; max-width: 640px; max-height: 90vh; overflow-y: auto; padding: 24px; position: relative;
+        }
+        .modal-close { position: absolute; top: 16px; right: 16px; background: transparent; color: var(--text-muted); font-size: 20px; }
+        .form-group { margin-bottom: 14px; }
+        .form-group label { display: block; font-size: 13px; margin-bottom: 6px; color: var(--text-muted); }
+
+        /* 文章詳情與回覆 */
+        .post-body { white-space: pre-wrap; margin: 16px 0; font-size: 15px; color: #e2e8f0; }
+        .post-img { max-width: 100%; border-radius: 8px; margin-top: 12px; border: 1px solid var(--border-color); }
+        .reply-item { border-top: 1px solid var(--border-color); padding: 12px 0; }
+        .admin-actions { display: flex; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-color); flex-wrap: wrap; }
+        .toast {
+            position: fixed; bottom: 20px; right: 20px; background: #1e293b; border-left: 4px solid var(--accent-red);
+            color: #fff; padding: 12px 20px; border-radius: 6px; z-index: 999; display: none; box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="brand">
+        紅貓多元伺服器討論板 <span>REDCAT FORUM</span>
+    </div>
+    <div class="user-bar" id="userBar">
+        <span class="role-badge role-guest">💬 遊客 (權限:1)</span>
+        <button class="btn-outline" onclick="openAuthModal('login')">登入</button>
+        <button class="btn-primary" onclick="openAuthModal('register')">註冊會員</button>
+    </div>
+</header>
+
+<div class="container">
+    <!-- 左側主討論區 -->
+    <main>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+            <div class="channels" id="channelTabs">
+                <button class="channel-tab active" data-chan="all" onclick="switchChannel('all', this)">全部頻道</button>
+                <button class="channel-tab" data-chan="news" onclick="switchChannel('news', this)">官方新聞</button>
+                <button class="channel-tab" data-chan="redeem" onclick="switchChannel('redeem', this)">官方兌換</button>
+                <button class="channel-tab" data-chan="suggest" onclick="switchChannel('suggest', this)">玩家建議</button>
+                <button class="channel-tab" data-chan="punish" onclick="switchChannel('punish', this)">玩家懲處</button>
+                <button class="channel-tab" data-chan="promo" onclick="switchChannel('promo', this)">玩家宣傳</button>
+                <button class="channel-tab" data-chan="gallery" onclick="switchChannel('gallery', this)">發圖區</button>
+            </div>
+            <button class="btn-primary" id="newPostBtn" onclick="openPostModal()">＋ 發布新文章</button>
+        </div>
+
+        <div id="postList">
+            <div class="card" style="text-align:center; color:var(--text-muted);">正在載入討論板文章...</div>
+        </div>
+    </main>
+	<aside>
+        <div class="checkin-box">
+            <h3 style="color:var(--accent-gold); margin-bottom:6px; display:flex; align-items:center; justify-content:center; gap:6px;">
+                <span class="redcat-coin-icon">貓</span> 每日簽到領紅貓幣
+            </h3>
+            <p style="font-size:13px; color:var(--text-muted);">
+                每日簽到獲得 <strong style="color:#ffccd5;">1 枚紅貓幣</strong><br>
+                連續簽到滿 7 天額外加贈 <strong style="color:var(--accent-gold);">5 枚紅貓幣</strong>！
+            </p>
+            <p id="streakInfo" style="font-size:12px; color:#cbd5e1; margin-top:8px;">登入後即可進行每日簽到</p>
+            <button class="checkin-btn" id="checkinBtn" onclick="doCheckin()" disabled>請先登入會員</button>
+        </div>
+
+        <div class="card">
+            <h4 style="color:var(--accent-red); margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+                <span class="redcat-coin-icon">貓</span> 紅貓幣兌換說明
+            </h4>
+            <ul class="info-list">
+                <li><strong>兌換比例：</strong><span style="color:#fff;">10 紅貓幣 ＝ 20,000 遊戲金幣</span></li>
+                <li><strong>申請方式：</strong>前往「<strong>官方兌換</strong>」頻道開文，註明您的遊戲 ID 與欲兌換數量，GM 審核後將於遊戲內發放。</li>
+            </ul>
+        </div>
+
+        <div class="card">
+            <h4 style="color:var(--accent-gold); margin-bottom:10px;">🛡️ 身分組與爬升規則</h4>
+            <ul class="info-list">
+                <li><span class="role-badge role-gm">⚙️ GM (800)</span> 最高管理權限（無限制）</li>
+                <li><span class="role-badge role-mod">🔧 板管 (600)</span> 刪文/置頂/精華/新增（無限制，由資深經審核晉升）</li>
+                <li><span class="role-badge role-senior">📖 資深 (400)</span> 新增/刪文無限制，精華上限 4 篇（發文+回帖滿 550 篇自動晉升）</li>
+                <li><span class="role-badge role-vip">👑 會員 (200)</span> 新增/刪文無限制（購買伺服器會員獲得）</li>
+                <li><span class="role-badge role-player">👤 玩家 (10)</span> 每日每板上限 10 帖（完成信箱驗證註冊獲得）</li>
+                <li><span class="role-badge role-guest">💬 遊客 (1)</span> 僅限查看文章，無權回覆</li>
+            </ul>
+        </div>
+    </aside>
+</div>
+
+<div class="modal" id="authModal">
+    <div class="modal-content" style="max-width:420px;">
+        <button class="modal-close" onclick="closeModal('authModal')">✕</button>
+        <h3 id="authTitle" style="margin-bottom:16px; color:var(--accent-red);">登入討論板</h3>
+        <div class="form-group" id="usernameGroup" style="display:none;">
+            <label>論壇帳號名稱（顯示於發文與留言）</label>
+            <input type="text" id="authUsername" placeholder="請輸入您的遊戲名稱或暱稱">
+        </div>
+        <div class="form-group">
+            <label>電子信箱（註冊需驗證信箱）</label>
+            <input type="email" id="authEmail" placeholder="example@gmail.com">
+        </div>
+        <div class="form-group">
+            <label>密碼（至少 6 個字元）</label>
+            <input type="password" id="authPassword" placeholder="請輸入密碼">
+        </div>
+        <button class="btn-primary" style="width:100%; padding:10px; margin-top:6px;" onclick="submitAuth()">確認送出</button>
+        <p style="text-align:center; margin-top:14px; font-size:13px; color:var(--text-muted);">
+            <a href="javascript:void(0)" id="authSwitchText" onclick="toggleAuthMode()" style="color:var(--accent-gold); text-decoration:underline;">還沒有帳號？點此註冊（需驗證信箱）</a>
+        </p>
+    </div>
+</div>
+
+<div class="modal" id="postModal">
+    <div class="modal-content">
+        <button class="modal-close" onclick="closeModal('postModal')">✕</button>
+        <h3 style="margin-bottom:16px; color:var(--accent-red);">發布新文章</h3>
+        <div class="form-group">
+            <label>選擇頻道分類</label>
+            <select id="postChannel">
+                <option value="suggest">玩家建議</option>
+                <option value="redeem">官方兌換（申請紅貓幣換遊戲金幣）</option>
+                <option value="promo">玩家宣傳</option>
+                <option value="gallery">發圖區（可上傳圖片）</option>
+                <option value="news" class="staff-only" style="display:none;">官方新聞（僅限 GM / 板管）</option>
+                <option value="punish" class="staff-only" style="display:none;">玩家懲處（僅限 GM / 板管）</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>文章標題</label>
+            <input type="text" id="postTitle" placeholder="請輸入文章標題...">
+        </div>
+        <div class="form-group">
+            <label>文章內容</label>
+            <textarea id="postContent" rows="6" placeholder="請輸入文章內容..."></textarea>
+        </div>
+        <div class="form-group">
+            <label>附加圖片（選填，建議用於發圖區，限 5MB 內）</label>
+            <input type="file" id="postImage" accept="image/*">
+        </div>
+        <button class="btn-primary" style="width:100%; padding:10px;" id="submitPostBtn" onclick="createPost()">送出文章</button>
+    </div>
+</div>
+
+<div class="modal" id="viewModal">
+    <div class="modal-content">
+        <button class="modal-close" onclick="closeModal('viewModal')">✕</button>
+        <div id="viewPostArea"></div>
+        <div style="margin-top:24px; border-top:1px solid var(--border-color); padding-top:16px;">
+            <h4 style="margin-bottom:12px;">💬 回覆列表</h4>
+            <div id="replyList"></div>
+            <div id="replyFormArea" style="margin-top:16px;"></div>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+    const SUPABASE_URL = 'https://supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_WcP5G7yZP5mHRxu4pDCmCA_Gx70QcvX';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentUser = null;
+    let currentProfile = null;
+    let currentChannel = 'all';
+    let authMode = 'login';
+
+    const CHANNEL_NAMES = {
+        news: '官方新聞', redeem: '官方兌換', suggest: '玩家建議',
+        punish: '玩家懲處', promo: '玩家宣傳', gallery: '發圖區'
+    };
+
+    const ROLE_CONFIG = {
+        gm:     { label: 'GM',   icon: '⚙️', perm: 800, cls: 'role-gm' },
+        mod:    { label: '板管', icon: '🔧', perm: 600, cls: 'role-mod' },
+        senior: { label: '資深', icon: '📖', perm: 400, cls: 'role-senior' },
+        vip:    { label: '會員', icon: '👑', perm: 200, cls: 'role-vip' },
+        player: { label: '玩家', icon: '👤', perm: 10,  cls: 'role-player' },
+        guest:  { label: '遊客', icon: '💬', perm: 1,   cls: 'role-guest' }
+    };
+
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.style.display = 'block';
+        setTimeout(() => { t.style.display = 'none'; }, 3500);
+    }
+
+    function renderRoleBadge(roleKey) {
+        const r = ROLE_CONFIG[roleKey] || ROLE_CONFIG.player;
+        return `<span class="role-badge ${r.cls}">${r.icon} ${r.label} (${r.perm})</span>`;
+    }
+
+    async function init() {
+        const { data: { session } } = await db.auth.getSession();
+        if (session) {
+            currentUser = session.user;
+            await loadProfile();
+        }
+        updateUIByUser();
+        loadPosts();
+    }
+
+    async function loadProfile() {
+        if (!currentUser) return;
+        const { data } = await db.from('profiles').select('*').eq('id', currentUser.id).single();
+        currentProfile = data;
+    }
+
+    function updateUIByUser() {
+        const userBar = document.getElementById('userBar');
+        const checkinBtn = document.getElementById('checkinBtn');
+        const streakInfo = document.getElementById('streakInfo');
+        const staffOpts = document.querySelectorAll('.staff-only');
+
+        if (currentUser && currentProfile) {
+            const today = new Date().toISOString().split('T')[0];
+            const checkedToday = currentProfile.last_checkin === today;
+
+            userBar.innerHTML = `
+                <div class="coin-badge" title="紅貓幣餘額">
+                    <span class="redcat-coin-icon">貓</span>
+                    <span>${currentProfile.redcat_coins} 紅貓幣</span>
+                </div>
+                ${renderRoleBadge(currentProfile.role)}
+                <span style="font-weight:bold;">${escapeHtml(currentProfile.username)}</span>
+                <span style="font-size:12px; color:var(--text-muted);">(累計:${currentProfile.post_count}篇)</span>
+                <button class="btn-outline btn-sm" onclick="logout()">登出</button>
+            `;
+
+            streakInfo.textContent = `目前連續簽到：${currentProfile.streak_days} / 7 天`;
+            checkinBtn.disabled = checkedToday;
+            checkinBtn.textContent = checkedToday ? '✅ 今日已完成簽到' : '📅 立即簽到 (+1 紅貓幣)';
+
+            staffOpts.forEach(opt => {
+                opt.style.display = currentProfile.perm_level >= 600 ? 'block' : 'none';
+            });
+        } else {
+            userBar.innerHTML = `
+                ${renderRoleBadge('guest')}
+                <button class="btn-outline" onclick="openAuthModal('login')">登入</button>
+                <button class="btn-primary" onclick="openAuthModal('register')">註冊會員</button>
+            `;
+            streakInfo.textContent = '登入後即可進行每日簽到';
+            checkinBtn.disabled = true;
+            checkinBtn.textContent = '請先登入會員';
+        }
+    }
+
+    function openAuthModal(mode) {
+        authMode = mode;
+        document.getElementById('authTitle').textContent = mode === 'login' ? '登入討論板' : '註冊討論板會員';
+        document.getElementById('usernameGroup').style.display = mode === 'register' ? 'block' : 'none';
+        document.getElementById('authSwitchText').textContent = mode === 'login'
+            ? '還沒有帳號？點此註冊（需驗證信箱）' : '已有帳號？點此直接登入';
+        document.getElementById('authModal').classList.add('open');
+    }
+
+    function toggleAuthMode() {
+        openAuthModal(authMode === 'login' ? 'register' : 'login');
+    }
+
+    async function submitAuth() {
+        const email = document.getElementById('authEmail').value.trim();
+        const password = document.getElementById('authPassword').value.trim();
+        const username = document.getElementById('authUsername').value.trim();
+
+        if (!email || !password) return showToast('請填寫信箱與密碼！');
+
+        if (authMode === 'register') {
+            if (!username) return showToast('請填寫論壇帳號名稱！');
+            const { error } = await db.auth.signUp({
+                email,
+                password,
+                options: { data: { username } }
+            });
+            if (error) return showToast('註冊失敗：' + error.message);
+            showToast('📧 驗證信已寄出！請前往您的信箱點擊驗證連結後再登入。');
+            closeModal('authModal');
+        } else {
+            const { data, error } = await db.auth.signInWithPassword({ email, password });
+            if (error) return showToast('登入失敗：請確認帳號密碼或是否已完成信箱驗證');
+            currentUser = data.user;
+            await loadProfile();
+            updateUIByUser();
+            closeModal('authModal');
+            showToast('🎉 歡迎回來，' + currentProfile.username + '！');
+        }
+    }
+
+    async function logout() {
+        await db.auth.signOut();
+        currentUser = null;
+        currentProfile = null;
+        updateUIByUser();
+        showToast('已登出帳號');
+    }
+
+    async function doCheckin() {
+        if (!currentUser) return openAuthModal('login');
+        const { data, error } = await db.rpc('daily_checkin');
+        if (error) return showToast('簽到失敗：' + error.message);
+        showToast(data.message);
+        await loadProfile();
+        updateUIByUser();
+    }
+
+    function switchChannel(chan, btn) {
+        currentChannel = chan;
+        document.querySelectorAll('.channel-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        loadPosts();
+    }
+
+    async function loadPosts() {
+        const listEl = document.getElementById('postList');
+        let query = db.from('posts')
+            .select('*, profiles(username, role, perm_level)')
+            .order('is_pinned', { ascending: false })
+            .order('created_at', { ascending: false });
+
+        if (currentChannel !== 'all') {
+            query = query.eq('channel', currentChannel);
+        }
+
+        const { data: posts, error } = await query;
+        if (error) {
+            listEl.innerHTML = `<div class="card">載入失敗：${error.message}</div>`;
+            return;
+        }
+        if (!posts || posts.length === 0) {
+            listEl.innerHTML = `<div class="card" style="text-align:center; color:var(--text-muted);">目前此頻道還沒有任何文章，快來搶頭香吧！</div>`;
+            return;
+        }
+
+        listEl.innerHTML = posts.map(p => `
+            <div class="post-item" onclick="viewPost(${p.id})">
+                <div class="post-tags">
+                    ${p.is_pinned ? '<span class="tag-pin">📌 置頂</span>' : ''}
+                    ${p.is_featured ? '<span class="tag-feat">⭐ 精華</span>' : ''}
+                    <span class="tag-chan">${CHANNEL_NAMES[p.channel] || p.channel}</span>
+                </div>
+                <div class="post-title">${escapeHtml(p.title)}</div>
+                <div class="post-meta">
+                    ${renderRoleBadge(p.profiles?.role)}
+                    <span>${escapeHtml(p.profiles?.username || '未知玩家')}</span>
+                    <span>• ${new Date(p.created_at).toLocaleString('zh-TW')}</span>
+                    ${p.image_url ? '<span>🖼️ 附圖</span>' : ''}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function openPostModal() {
+        if (!currentUser) {
+            showToast('遊客無權發文，請先註冊並登入會員！');
+            return openAuthModal('login');
+        }
+        document.getElementById('postModal').classList.add('open');
+    }
+
+    async function createPost() {
+        const channel = document.getElementById('postChannel').value;
+        const title = document.getElementById('postTitle').value.trim();
+        const content = document.getElementById('postContent').value.trim();
+        const fileInput = document.getElementById('postImage');
+        const btn = document.getElementById('submitPostBtn');
+
+        if (!title || !content) return showToast('請填寫標題與內容！');
+        btn.disabled = true;
+        btn.textContent = '發布中...';
+
+        let imageUrl = null;
+        if (fileInput.files.length > 0) {
+            const file = fileInput.files[0];
+            if (file.size > 5 * 1024 * 1024) {
+                btn.disabled = false; btn.textContent = '送出文章';
+                return showToast('圖片大小不可超過 5MB！');
+            }
+            const ext = file.name.split('.').pop();
+            const fileName = `${currentUser.id}_${Date.now()}.${ext}`;
+            const { error: upErr } = await db.storage.from('forum-images').upload(fileName, file);
+            if (upErr) {
+                btn.disabled = false; btn.textContent = '送出文章';
+                return showToast('圖片上傳失敗：' + upErr.message);
+            }
+            const { data: pubData } = db.storage.from('forum-images').getPublicUrl(fileName);
+            imageUrl = pubData.publicUrl;
+        }
+
+        const { error } = await db.from('posts').insert({
+            channel, author_id: currentUser.id, title, content, image_url: imageUrl
+        });
+
+        btn.disabled = false;
+        btn.textContent = '送出文章';
+
+        if (error) return showToast('發文受限：' + error.message);
+
+        document.getElementById('postTitle').value = '';
+        document.getElementById('postContent').value = '';
+        fileInput.value = '';
+        closeModal('postModal');
+        showToast('✅ 文章發布成功！');
+        await loadProfile();
+        updateUIByUser();
+		loadPosts();
+    }
+
+    async function viewPost(postId) {
+        const { data: post } = await db.from('posts').select('*, profiles(username, role)').eq('id', postId).single();
+        if (!post) return;
+
+        const perm = currentProfile?.perm_level || 1;
+        const isAuthor = currentUser && currentUser.id === post.author_id;
+        let adminHtml = '';
+
+        if (perm >= 600) {
+            adminHtml += '<button class="btn-outline btn-sm" onclick="togglePostFlag(' + post.id + ', \'is_pinned\', ' + (!post.is_pinned) + ')">' + (post.is_pinned ? '取消置頂' : '📌 設為置頂') + '</button>';
+        }
+        if (perm >= 400) {
+            adminHtml += '<button class="btn-outline btn-sm" onclick="toggleFeatured(' + post.id + ', ' + (!post.is_featured) + ')">' + (post.is_featured ? '取消精華' : '⭐ 設為精華') + '</button>';
+        }
+        if (isAuthor || perm >= 600) {
+            adminHtml += '<button class="btn-primary btn-sm" onclick="deletePost(' + post.id + ')">🗑️ 刪除文章</button>';
+        }
+
+        const imgHtml = post.image_url ? '<img src="' + post.image_url + '" class="post-img" alt="文章附圖">' : '';
+        const actionsHtml = adminHtml ? '<div class="admin-actions">' + adminHtml + '</div>' : '';
+
+        document.getElementById('viewPostArea').innerHTML = 
+            '<div class="post-tags">' +
+                (post.is_pinned ? '<span class="tag-pin">📌 置頂</span>' : '') +
+                (post.is_featured ? '<span class="tag-feat">⭐ 精華</span>' : '') +
+                '<span class="tag-chan">' + CHANNEL_NAMES[post.channel] + '</span>' +
+            '</div>' +
+            '<h2 style="margin-bottom:8px;">' + escapeHtml(post.title) + '</h2>' +
+            '<div class="post-meta">' +
+                renderRoleBadge(post.profiles?.role) +
+                '<span>' + escapeHtml(post.profiles?.username) + '</span>' +
+                '<span>• ' + new Date(post.created_at).toLocaleString('zh-TW') + '</span>' +
+            '</div>' +
+            '<div class="post-body">' + escapeHtml(post.content) + '</div>' +
+            imgHtml +
+            actionsHtml;
+
+        const replyFormArea = document.getElementById('replyFormArea');
+        if (perm >= 10) {
+            replyFormArea.innerHTML = 
+                '<textarea id="replyInput" rows="3" placeholder="輸入您的回覆內容...（計入 550 篇資深晉升累計）"></textarea>' +
+                '<button class="btn-primary" style="margin-top:8px;" onclick="submitReply(' + post.id + ')">送出回覆</button>';
+        } else {
+            replyFormArea.innerHTML = 
+                '<div style="padding:12px; background:#121218; border-radius:6px; color:var(--text-muted); font-size:13px; text-align:center;">💬 您目前為「遊客 (權限:1)」，僅能查看文章，註冊並登入後即可參與回覆！</div>';
+        }
+
+        await loadReplies(postId);
+        document.getElementById('viewModal').classList.add('open');
+    }
+
+    async function loadReplies(postId) {
+        const { data: replies } = await db.from('replies').select('*, profiles(username, role)').eq('post_id', postId).order('created_at', { ascending: true });
+        const listEl = document.getElementById('replyList');
+        if (!replies || replies.length === 0) {
+            listEl.innerHTML = '<p style="color:var(--text-muted); font-size:13px;">尚無回覆。</p>';
+            return;
+        }
+        listEl.innerHTML = replies.map(r => 
+            '<div class="reply-item">' +
+                '<div class="post-meta" style="margin-bottom:4px;">' +
+                    renderRoleBadge(r.profiles?.role) +
+                    '<strong>' + escapeHtml(r.profiles?.username) + '</strong>' +
+                    '<span>• ' + new Date(r.created_at).toLocaleString('zh-TW') + '</span>' +
+                '</div>' +
+                '<div style="font-size:14px; white-space:pre-wrap;">' + escapeHtml(r.content) + '</div>' +
+            '</div>'
+        ).join('');
+    }
+
+    async function submitReply(postId) {
+        const content = document.getElementById('replyInput').value.trim();
+        if (!content) return showToast('請輸入回覆內容！');
+
+        const { error } = await db.from('replies').insert({ post_id: postId, author_id: currentUser.id, content });
+        if (error) return showToast('回覆失敗：' + error.message);
+
+        const newCount = (currentProfile.post_count || 0) + 1;
+        const updates = { post_count: newCount };
+        if (newCount >= 550 && currentProfile.perm_level < 400) {
+            updates.role = 'senior';
+            updates.perm_level = 400;
+            showToast('🎊 恭喜！您的發文與回帖累計滿 550 篇，已自動晉升為「資深 (400)」！');
+        } else {
+            showToast('✅ 回覆成功！');
+        }
+        await db.from('profiles').update(updates).eq('id', currentUser.id);
+        await loadProfile();
+        updateUIByUser();
+        viewPost(postId);
+    }
+
+    async function togglePostFlag(postId, field, value) {
+        const { error } = await db.from('posts').update({ [field]: value }).eq('id', postId);
+        if (error) return showToast('操作失敗：' + error.message);
+        showToast('狀態已更新');
+        viewPost(postId);
+        loadPosts();
+    }
+
+    async function toggleFeatured(postId, value) {
+        if (value && currentProfile.perm_level === 400) {
+            const { count } = await db.from('posts').select('*', { count: 'exact', head: true }).eq('is_featured', true);
+            if (count >= 4) return showToast('⚠️ 資深身分組最多只能設置 4 篇精華文章！');
+        }
+        togglePostFlag(postId, 'is_featured', value);
+    }
+
+    async function deletePost(postId) {
+        if (!confirm('確定要刪除這篇文章嗎？')) return;
+        const { error } = await db.from('posts').delete().eq('id', postId);
+        if (error) return showToast('刪文失敗：' + error.message);
+        closeModal('viewModal');
+        showToast('🗑️ 文章已刪除');
+        loadPosts();
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    init();
+</script>
+</body>
+</html>
