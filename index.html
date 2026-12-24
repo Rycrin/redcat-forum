@@ -554,6 +554,8 @@
         updateUIByUser();
         loadPosts();
     }
+	
+	async function viewPost(postId) {
         const { data: post } = await db.from('posts').select('*, profiles(username, role)').eq('id', postId).single();
         if (!post) return;
 
