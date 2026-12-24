@@ -186,7 +186,8 @@
                 <span class="redcat-coin-icon">貓</span> 紅貓幣兌換說明
             </h4>
             <ul class="info-list">
-                <li><strong>兌換比例：</strong><span style="color:#fff;">10 紅貓幣 ＝ 20,000 遊戲金幣</span></li>
+                <li><strong>獲得方式：</strong>每日簽到、連續 7 天獎勵、優質文章獲管理員打賞、參與官方紅包活動。</li>
+                <li><strong>兌換比例：</strong><span style="color:#fff;">10 紅貓幣 ＝ 2,000 遊戲金幣</span></li>
                 <li><strong>申請方式：</strong>前往「<strong>官方兌換</strong>」頻道開文，註明您的遊戲 ID 與欲兌換數量，GM 審核後將於遊戲內發放。</li>
             </ul>
         </div>
@@ -254,6 +255,19 @@
         <div class="form-group">
             <label>附加圖片（選填，建議用於發圖區，限 5MB 內）</label>
             <input type="file" id="postImage" accept="image/*">
+        </div>
+		 <div class="form-group staff-only" style="display:none; background:#24161c; padding:12px; border-radius:8px; border:1px solid #6b212b;">
+            <label style="color:#ffd166; font-weight:bold;">🧧 附加紅貓幣紅包活動（選填，春節／活動專用）</label>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px;">
+                <div>
+                    <label>紅包總金額（紅貓幣，0=不發紅包）</label>
+                    <input type="number" id="rpTotal" value="0" min="0">
+                </div>
+                <div>
+                    <label>紅包總份數（幾位玩家可搶）</label>
+                    <input type="number" id="rpCount" value="0" min="0">
+                </div>
+            </div>
         </div>
         <button class="btn-primary" style="width:100%; padding:10px;" id="submitPostBtn" onclick="createPost()">送出文章</button>
     </div>
@@ -429,101 +443,6 @@
         loadPosts();
     }
 
-    async function loadPosts() {
-        const listEl = document.getElementById('postList');
-        let query = db.from('posts')
-            .select('*, profiles(username, role, perm_level)')
-            .order('is_pinned', { ascending: false })
-            .order('created_at', { ascending: false });
-
-        if (currentChannel !== 'all') {
-            query = query.eq('channel', currentChannel);
-        }
-
-        const { data: posts, error } = await query;
-        if (error) {
-            listEl.innerHTML = `<div class="card">載入失敗：${error.message}</div>`;
-            return;
-        }
-        if (!posts || posts.length === 0) {
-            listEl.innerHTML = `<div class="card" style="text-align:center; color:var(--text-muted);">目前此頻道還沒有任何文章，快來搶頭香吧！</div>`;
-            return;
-        }
-
-        listEl.innerHTML = posts.map(p => `
-            <div class="post-item" onclick="viewPost(${p.id})">
-                <div class="post-tags">
-                    ${p.is_pinned ? '<span class="tag-pin">📌 置頂</span>' : ''}
-                    ${p.is_featured ? '<span class="tag-feat">⭐ 精華</span>' : ''}
-                    <span class="tag-chan">${CHANNEL_NAMES[p.channel] || p.channel}</span>
-                </div>
-                <div class="post-title">${escapeHtml(p.title)}</div>
-                <div class="post-meta">
-                    ${renderRoleBadge(p.profiles?.role)}
-                    <span>${escapeHtml(p.profiles?.username || '未知玩家')}</span>
-                    <span>• ${new Date(p.created_at).toLocaleString('zh-TW')}</span>
-                    ${p.image_url ? '<span>🖼️ 附圖</span>' : ''}
-                </div>
-            </div>
-        `).join('');
-    }
-
-    function openPostModal() {
-        if (!currentUser) {
-            showToast('遊客無權發文，請先註冊並登入會員！');
-            return openAuthModal('login');
-        }
-        document.getElementById('postModal').classList.add('open');
-    }
-
-    async function createPost() {
-        const channel = document.getElementById('postChannel').value;
-        const title = document.getElementById('postTitle').value.trim();
-        const content = document.getElementById('postContent').value.trim();
-        const fileInput = document.getElementById('postImage');
-        const btn = document.getElementById('submitPostBtn');
-
-        if (!title || !content) return showToast('請填寫標題與內容！');
-        btn.disabled = true;
-        btn.textContent = '發布中...';
-
-        let imageUrl = null;
-        if (fileInput.files.length > 0) {
-            const file = fileInput.files[0];
-            if (file.size > 5 * 1024 * 1024) {
-                btn.disabled = false; btn.textContent = '送出文章';
-                return showToast('圖片大小不可超過 5MB！');
-            }
-            const ext = file.name.split('.').pop();
-            const fileName = `${currentUser.id}_${Date.now()}.${ext}`;
-            const { error: upErr } = await db.storage.from('forum-images').upload(fileName, file);
-            if (upErr) {
-                btn.disabled = false; btn.textContent = '送出文章';
-                return showToast('圖片上傳失敗：' + upErr.message);
-            }
-            const { data: pubData } = db.storage.from('forum-images').getPublicUrl(fileName);
-            imageUrl = pubData.publicUrl;
-        }
-
-        const { error } = await db.from('posts').insert({
-            channel, author_id: currentUser.id, title, content, image_url: imageUrl
-        });
-
-        btn.disabled = false;
-        btn.textContent = '送出文章';
-
-        if (error) return showToast('發文受限：' + error.message);
-
-        document.getElementById('postTitle').value = '';
-        document.getElementById('postContent').value = '';
-        fileInput.value = '';
-        closeModal('postModal');
-        showToast('✅ 文章發布成功！');
-        await loadProfile();
-        updateUIByUser();
-		loadPosts();
-    }
-
     async function viewPost(postId) {
         const { data: post } = await db.from('posts').select('*, profiles(username, role)').eq('id', postId).single();
         if (!post) return;
@@ -532,6 +451,10 @@
         const isAuthor = currentUser && currentUser.id === post.author_id;
         let adminHtml = '';
 
+        // 管理員 (600以上) 給予作者紅貓幣按鈕 (不能打賞自己)
+        if (perm >= 600 && !isAuthor) {
+            adminHtml += '<button class="btn-primary btn-sm" style="background:#d97706;" onclick="awardAuthorCoins(' + post.id + ')">🎁 給予作者紅貓幣</button>';
+        }
         if (perm >= 600) {
             adminHtml += '<button class="btn-outline btn-sm" onclick="togglePostFlag(' + post.id + ', \'is_pinned\', ' + (!post.is_pinned) + ')">' + (post.is_pinned ? '取消置頂' : '📌 設為置頂') + '</button>';
         }
@@ -542,6 +465,39 @@
             adminHtml += '<button class="btn-primary btn-sm" onclick="deletePost(' + post.id + ')">🗑️ 刪除文章</button>';
         }
 
+        // 若為紅包活動文，渲染搶紅包卡片與領取紀錄
+        let rpHtml = '';
+        if (post.rp_total > 0) {
+            const { data: claims } = await db.from('red_packet_claims').select('amount, profiles(username)').eq('post_id', postId).order('created_at', { ascending: false });
+            const myClaim = currentUser ? (claims || []).find(c => c.profiles?.username === currentProfile?.username) : null;
+            const isEmpty = post.rp_left_count <= 0 || post.rp_remaining <= 0;
+
+            let btnText = '🧧 立即搶紅包（剩餘 ' + post.rp_left_count + ' / ' + post.rp_count + ' 份）';
+            let btnDisabled = '';
+            if (!currentUser) {
+                btnText = '請先登入會員才能搶紅包';
+                btnDisabled = 'disabled';
+            } else if (myClaim) {
+                btnText = '✅ 你已搶到 ' + myClaim.amount + ' 枚紅貓幣';
+                btnDisabled = 'disabled';
+            } else if (isEmpty) {
+                btnText = '🧧 紅包已全數搶光';
+                btnDisabled = 'disabled';
+            }
+
+            const claimListText = (claims && claims.length > 0)
+                ? '<div style="margin-top:10px; font-size:12px; color:#ffccd5; text-align:left; max-height:100px; overflow-y:auto;">🎉 <strong>手氣榜：</strong>' + claims.map(c => escapeHtml(c.profiles?.username) + ' 搶到 ' + c.amount + ' 枚').join('、') + '</div>'
+                : '';
+
+            rpHtml = 
+                '<div style="background:linear-gradient(135deg, #4a0e17, #260b10); border:1.5px solid #ffd166; border-radius:10px; padding:16px; margin:16px 0; text-align:center;">' +
+                    '<div style="font-size:17px; font-weight:bold; color:#ffd166;">🧧 紅貓多元伺服器 — 幸運紅包活動</div>' +
+                    '<div style="font-size:13px; color:#ffccd5; margin:4px 0 12px;">總獎池：' + post.rp_total + ' 枚紅貓幣 ｜ 共 ' + post.rp_count + ' 份（隨機金額）</div>' +
+                    '<button class="btn-primary" style="background:linear-gradient(90deg, #f59e0b, #d97706); color:#000; font-size:15px; padding:10px 24px;" onclick="grabRedPacket(' + post.id + ')" ' + btnDisabled + '>' + btnText + '</button>' +
+                    claimListText +
+                '</div>';
+        }
+
         const imgHtml = post.image_url ? '<img src="' + post.image_url + '" class="post-img" alt="文章附圖">' : '';
         const actionsHtml = adminHtml ? '<div class="admin-actions">' + adminHtml + '</div>' : '';
 
@@ -549,6 +505,7 @@
             '<div class="post-tags">' +
                 (post.is_pinned ? '<span class="tag-pin">📌 置頂</span>' : '') +
                 (post.is_featured ? '<span class="tag-feat">⭐ 精華</span>' : '') +
+                (post.awarded_coins > 0 ? '<span class="tag-feat" style="background:#e63946; color:#fff;">🐱 累計獲賞 ' + post.awarded_coins + ' 紅貓幣</span>' : '') +
                 '<span class="tag-chan">' + CHANNEL_NAMES[post.channel] + '</span>' +
             '</div>' +
             '<h2 style="margin-bottom:8px;">' + escapeHtml(post.title) + '</h2>' +
@@ -558,6 +515,7 @@
                 '<span>• ' + new Date(post.created_at).toLocaleString('zh-TW') + '</span>' +
             '</div>' +
             '<div class="post-body">' + escapeHtml(post.content) + '</div>' +
+            rpHtml +
             imgHtml +
             actionsHtml;
 
@@ -573,6 +531,33 @@
 
         await loadReplies(postId);
         document.getElementById('viewModal').classList.add('open');
+    }
+
+    async function awardAuthorCoins(postId) {
+        const val = prompt('請輸入要給予文章作者的紅貓幣數量：', '5');
+        if (!val) return;
+        const amount = parseInt(val, 10);
+        if (isNaN(amount) || amount <= 0) return showToast('請輸入正確的數字！');
+        const { data, error } = await db.rpc('give_post_coins', { p_post_id: postId, p_amount: amount });
+        if (error) return showToast('操作失敗：' + error.message);
+        showToast(data.message);
+        if (data.success) {
+            await loadProfile();
+            updateUIByUser();
+            viewPost(postId);
+            loadPosts();
+        }
+    }
+
+    async function grabRedPacket(postId) {
+        const { data, error } = await db.rpc('claim_red_packet', { p_post_id: postId });
+        if (error) return showToast('搶紅包失敗：' + error.message);
+        showToast(data.message);
+        if (data.success) {
+            await loadProfile();
+            updateUIByUser();
+            viewPost(postId);
+        }
     }
 
     async function loadReplies(postId) {
