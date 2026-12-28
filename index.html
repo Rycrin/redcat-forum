@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>紅貓多元伺服器討論板</title>
     <link rel="icon" type="image/png" href="./logo.png?v=1">
-    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="https://jsdelivr.net"></script>
     <style>
         :root {
             --bg-dark: #0f0f13;
@@ -670,15 +670,37 @@
     }
 
     async function viewPost(postId) {
-        const { data: post } = await db.from('posts').select('*, profiles(username, role)').eq('id', postId).single();
-        if (!post) return;
+        const viewArea = document.getElementById('viewPostArea');
+        const replyListEl = document.getElementById('replyList');
+        const replyFormArea = document.getElementById('replyFormArea');
+
+        viewArea.innerHTML = '';
+        viewArea.appendChild(el('div', { style: 'padding:24px; text-align:center; color:var(--text-muted);' }, ['⏳ 正在讀取文章內容...']));
+        replyListEl.innerHTML = '';
+        replyFormArea.innerHTML = '';
+        document.getElementById('viewModal').classList.add('open');
+
+        const tipsPromise = currentUser
+            ? db.from('post_tips').select('amount').eq('post_id', postId).eq('sender_id', currentUser.id)
+            : Promise.resolve({ data: new Array() });
+
+        const [postRes, tipsRes, repliesRes] = await Promise.all([
+            db.from('posts').select('*, profiles(username, role)').eq('id', postId).single(),
+            tipsPromise,
+            db.from('replies').select('*, profiles(username, role)').eq('post_id', postId).order('created_at', { ascending: true })
+        ]);
+
+        const post = postRes.data;
+        if (!post) {
+            viewArea.innerHTML = '';
+            viewArea.appendChild(el('div', { style: 'padding:20px; text-align:center; color:#f87171;' }, ['找不到該篇文章或已被刪除']));
+            return;
+        }
 
         const perm = currentProfile?.perm_level || 1;
         const isAuthor = currentUser && currentUser.id === post.author_id;
-        const viewArea = document.getElementById('viewPostArea');
         viewArea.innerHTML = '';
 
-        // 標籤列
         const tagsDiv = el('div', { className: 'post-tags' });
         if (post.is_pinned) tagsDiv.appendChild(el('span', { className: 'tag-pin' }, ['📌 置頂']));
         if (post.is_featured) tagsDiv.appendChild(el('span', { className: 'tag-feat' }, ['⭐ 精華']));
@@ -686,7 +708,6 @@
         tagsDiv.appendChild(el('span', { className: 'tag-chan' }, [CHANNEL_NAMES[post.channel] || post.channel]));
         viewArea.appendChild(tagsDiv);
 
-        // 標題與作者資訊
         viewArea.appendChild(el('h2', { style: 'margin-bottom:8px;' }, [post.title]));
         const metaDiv = el('div', { className: 'post-meta' });
         const roleWrap = el('span');
@@ -697,7 +718,6 @@
         if (post.updated_at) metaDiv.appendChild(el('span', null, ['• 最後編輯於 ' + new Date(post.updated_at).toLocaleString('zh-TW')]));
         viewArea.appendChild(metaDiv);
 
-        // 官方兌換區塊
         if (post.channel === 'redeem' && post.exchange_amount > 0) {
             const redeemBox = el('div', { className: 'redeem-box' });
             redeemBox.appendChild(el('div', { style: 'font-size:15px; font-weight:bold; color:#93c5fd; margin-bottom:6px;' }, ['💎 官方兌換申請單']));
@@ -716,13 +736,11 @@
             viewArea.appendChild(redeemBox);
         }
 
-        // 文章內文
         viewArea.appendChild(el('div', { className: 'post-body' }, [post.content]));
 
-        // 紅包活動區塊
         if (post.rp_total > 0) {
             const { data: claims } = await db.from('red_packet_claims').select('amount, profiles(username)').eq('post_id', postId).order('created_at', { ascending: false });
-            const myClaim = currentUser ? (claims || []).find(c => c.profiles?.username === currentProfile?.username) : null;
+            const myClaim = currentUser ? (claims || new Array()).find(c => c.profiles?.username === currentProfile?.username) : null;
             const isEmpty = post.rp_left_count <= 0 || post.rp_remaining <= 0;
 
             let btnText = '🧧 立即搶紅包（剩餘 ' + post.rp_left_count + ' / ' + post.rp_count + ' 份）';
@@ -750,15 +768,13 @@
             viewArea.appendChild(rpBox);
         }
 
-        // 附圖
         if (post.image_url) {
             viewArea.appendChild(el('img', { src: post.image_url, className: 'post-img', alt: '文章附圖' }));
         }
 
-        // 玩家打賞區塊（單篇上限 20 枚）
         if (currentUser && !isAuthor) {
-            const { data: myTips } = await db.from('post_tips').select('amount').eq('post_id', postId).eq('sender_id', currentUser.id);
-            const tippedTotal = (myTips || new Array()).reduce((sum, item) => sum + item.amount, 0);
+            const myTips = tipsRes.data || new Array();
+            const tippedTotal = myTips.reduce((sum, item) => sum + item.amount, 0);
             const remainingQuota = Math.max(0, 20 - tippedTotal);
             const tipBox = el('div', { className: 'tip-box' });
 
@@ -787,7 +803,6 @@
             viewArea.appendChild(tipBox);
         }
 
-        // 操作按鈕列（編輯、系統發幣、置頂、精華、刪除）
         const actionRow = el('div', { className: 'admin-actions' });
         if (isAuthor || perm >= 600) {
             actionRow.appendChild(el('button', { className: 'btn-outline btn-sm', style: 'border-color:#f4a261; color:#f4a261;', onclick: () => openEditModal(post.id) }, ['✏️ 編輯文章']));
@@ -806,9 +821,6 @@
         }
         if (actionRow.children.length > 0) viewArea.appendChild(actionRow);
 
-        // 回覆表單區
-        const replyFormArea = document.getElementById('replyFormArea');
-        replyFormArea.innerHTML = '';
         if (perm >= 10) {
             replyFormArea.appendChild(el('textarea', { id: 'replyInput', rows: '3', placeholder: '輸入您的回覆內容...（計入 550 篇資深晉升累計）' }));
             replyFormArea.appendChild(el('button', { className: 'btn-primary', style: 'margin-top:8px;', onclick: () => submitReply(post.id) }, ['送出回覆']));
@@ -816,8 +828,22 @@
             replyFormArea.appendChild(el('div', { style: 'padding:12px; background:#121218; border-radius:6px; color:var(--text-muted); font-size:13px; text-align:center;' }, ['💬 您目前為「遊客 (權限:1)」，僅能查看文章，註冊並登入後即可參與回覆！']));
         }
 
-        await loadReplies(postId);
-        document.getElementById('viewModal').classList.add('open');
+        const replies = repliesRes.data || new Array();
+        if (replies.length === 0) {
+            replyListEl.appendChild(el('p', { style: 'color:var(--text-muted); font-size:13px;' }, ['尚無回覆。']));
+        } else {
+            replies.forEach(r => {
+                const roleSpan = el('span');
+                roleSpan.innerHTML = renderRoleBadge(r.profiles?.role);
+                const meta = el('div', { className: 'post-meta', style: 'margin-bottom:4px;' }, [
+                    roleSpan,
+                    el('strong', null, [r.profiles?.username || '未知玩家']),
+                    el('span', null, ['• ' + new Date(r.created_at).toLocaleString('zh-TW')])
+                ]);
+                const body = el('div', { style: 'font-size:14px; white-space:pre-wrap;' }, [r.content]);
+                replyListEl.appendChild(el('div', { className: 'reply-item' }, [meta, body]));
+            });
+        }
     }
 
     async function openEditModal(postId) {
@@ -888,10 +914,8 @@
         }
     }
 
-    async function openMemberModal() {
+     function openMemberModal() {
         if (!currentUser || !currentProfile) return openAuthModal('login');
-        await loadProfile();
-        updateUIByUser();
         const walletInfo = document.getElementById('memberWalletInfo');
         walletInfo.innerHTML = '';
         walletInfo.appendChild(el('div', null, [
