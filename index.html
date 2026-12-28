@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>紅貓多元伺服器討論板</title>
     <link rel="icon" type="image/png" href="./logo.png?v=1">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://jsdelivr.net"></script>
     <style>
         :root {
             --bg-dark: #0f0f13;
@@ -36,7 +36,7 @@
         }
         .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 900; color: var(--accent-red); letter-spacing: 1px; }
         .brand span { color: var(--accent-gold); font-size: 14px; font-weight: normal; }
-        .user-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .user-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
         .btn-primary { background: var(--accent-red); color: #fff; padding: 8px 16px; }
         .btn-primary:hover { background: var(--accent-red-hover); }
         .btn-outline { background: transparent; border: 1px solid var(--border-color); color: var(--text-main); padding: 7px 14px; }
@@ -129,6 +129,28 @@
         .post-img { max-width: 100%; border-radius: 8px; margin-top: 12px; border: 1px solid var(--border-color); }
         .reply-item { border-top: 1px solid var(--border-color); padding: 12px 0; }
         .admin-actions { display: flex; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-color); flex-wrap: wrap; }
+
+        /* 玩家打賞區塊與官方兌換區塊 */
+        .tip-box {
+            background: #14141c; border: 1px solid #3a2328; border-radius: 10px;
+            padding: 14px; margin-top: 16px;
+        }
+        .tip-quick-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+        .tip-btn {
+            background: #2b161b; border: 1px solid #8a2330; color: #ffccd5;
+            padding: 6px 12px; border-radius: 6px; font-size: 13px;
+        }
+        .tip-btn:hover { background: var(--accent-red); color: #fff; }
+        .redeem-box {
+            background: linear-gradient(135deg, #1b2838, #141c26); border: 1.5px solid #3b82f6;
+            border-radius: 10px; padding: 16px; margin: 16px 0;
+        }
+        .transfer-item {
+            padding: 10px; border-bottom: 1px solid var(--border-color); font-size: 13px;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        }
+        .transfer-item:last-child { border-bottom: none; }
+
         .toast {
             position: fixed; bottom: 20px; right: 20px; background: #1e293b; border-left: 4px solid var(--accent-red);
             color: #fff; padding: 12px 20px; border-radius: 6px; z-index: 999; display: none; box-shadow: 0 6px 20px rgba(0,0,0,0.5);
@@ -154,7 +176,7 @@
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
             <div class="channels" id="channelTabs">
                 <button class="channel-tab active" data-chan="all" onclick="switchChannel('all', this)">全部頻道</button>
-                <button class="channel-tab" data-chan="news" onclick="switchChannel('news', this)">官方新聞</button>
+                                <button class="channel-tab" data-chan="news" onclick="switchChannel('news', this)">官方新聞</button>
                 <button class="channel-tab" data-chan="redeem" onclick="switchChannel('redeem', this)">官方兌換</button>
                 <button class="channel-tab" data-chan="suggest" onclick="switchChannel('suggest', this)">玩家建議</button>
                 <button class="channel-tab" data-chan="punish" onclick="switchChannel('punish', this)">玩家懲處</button>
@@ -168,7 +190,8 @@
             <div class="card" style="text-align:center; color:var(--text-muted);">正在載入討論板文章...</div>
         </div>
     </main>
-	<aside>
+
+    <aside>
         <div class="checkin-box">
             <h3 style="color:var(--accent-gold); margin-bottom:6px; display:flex; align-items:center; justify-content:center; gap:6px;">
                 <span class="redcat-coin-icon">貓</span> 每日簽到領紅貓幣
@@ -208,6 +231,7 @@
     </aside>
 </div>
 
+<!-- 登入註冊彈窗 -->
 <div class="modal" id="authModal">
     <div class="modal-content" style="max-width:420px;">
         <button class="modal-close" onclick="closeModal('authModal')">✕</button>
@@ -231,20 +255,28 @@
     </div>
 </div>
 
+<!-- 發布新文章彈窗（含官方兌換數量輸入框） -->
 <div class="modal" id="postModal">
     <div class="modal-content">
         <button class="modal-close" onclick="closeModal('postModal')">✕</button>
         <h3 style="margin-bottom:16px; color:var(--accent-red);">發布新文章</h3>
         <div class="form-group">
             <label>選擇頻道分類</label>
-            <select id="postChannel">
+            <select id="postChannel" onchange="onPostChannelChange()">
                 <option value="suggest">玩家建議</option>
-                <option value="redeem">官方兌換（申請紅貓幣換遊戲金幣）</option>
+                <option value="redeem">官方兌換（申請紅貓幣換獎勵）</option>
                 <option value="promo">玩家宣傳</option>
                 <option value="gallery">發圖區（可上傳圖片）</option>
                 <option value="news" class="staff-only" style="display:none;">官方新聞（僅限 GM / 板管）</option>
                 <option value="punish" class="staff-only" style="display:none;">玩家懲處（僅限 GM / 板管）</option>
             </select>
+        </div>
+        <div class="form-group" id="redeemAmountGroup" style="display:none; background:#142233; padding:12px; border-radius:8px; border:1px solid #3b82f6;">
+            <label style="color:#93c5fd; font-weight:bold;">💰 申請兌換紅貓幣數量（必填）</label>
+            <input type="number" id="postExchangeAmount" min="1" placeholder="請輸入欲兌換的紅貓幣數量（例如：10）">
+            <div style="font-size:12px; color:#cbd5e1; margin-top:6px;">
+                💡 請在下方文章內容寫明「您的遊戲ID」與「欲兌換項目（遊戲金幣 / 點券 / 活動代幣 / 折價幣）」，管理員審核後將直接從您的帳戶取走對應紅貓幣。
+            </div>
         </div>
         <div class="form-group">
             <label>文章標題</label>
@@ -258,7 +290,7 @@
             <label>附加圖片（選填，建議用於發圖區，限 5MB 內）</label>
             <input type="file" id="postImage" accept="image/*">
         </div>
-		 <div class="form-group staff-only" style="display:none; background:#24161c; padding:12px; border-radius:8px; border:1px solid #6b212b;">
+        <div class="form-group staff-only" style="display:none; background:#24161c; padding:12px; border-radius:8px; border:1px solid #6b212b;">
             <label style="color:#ffd166; font-weight:bold;">🧧 附加紅貓幣紅包活動（選填，春節／活動專用）</label>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px;">
                 <div>
@@ -275,19 +307,56 @@
     </div>
 </div>
 
-<div class="modal" id="viewModal">
+<!-- 編輯文章彈窗 -->
+<div class="modal" id="editModal">
     <div class="modal-content">
-        <button class="modal-close" onclick="closeModal('viewModal')">✕</button>
-        <div id="viewPostArea"></div>
-        <div style="margin-top:24px; border-top:1px solid var(--border-color); padding-top:16px;">
-            <h4 style="margin-bottom:12px;">💬 回覆列表</h4>
-            <div id="replyList"></div>
-            <div id="replyFormArea" style="margin-top:16px;"></div>
+        <button class="modal-close" onclick="closeModal('editModal')">✕</button>
+        <h3 style="margin-bottom:16px; color:var(--accent-gold);">✏️ 編輯修改文章</h3>
+        <input type="hidden" id="editPostId">
+        <div class="form-group">
+            <label>文章標題</label>
+            <input type="text" id="editPostTitle">
         </div>
+        <div class="form-group">
+            <label>文章內容</label>
+            <textarea id="editPostContent" rows="8"></textarea>
+        </div>
+        <button class="btn-primary" style="width:100%; padding:10px;" id="saveEditBtn" onclick="saveEditPost()">💾 儲存修改</button>
     </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<!-- 成員中心（玩家間紅貓幣交易）彈窗 -->
+<div class="modal" id="memberModal">
+    <div class="modal-content">
+        <button class="modal-close" onclick="closeModal('memberModal')">✕</button>
+        <h3 style="margin-bottom:12px; color:var(--accent-gold); display:flex; align-items:center; gap:8px;">
+            <span class="redcat-coin-icon">貓</span> 👤 論壇成員中心 — 紅貓幣交易
+        </h3>
+        <div id="memberWalletInfo" style="background:#24161c; border:1px solid #6b212b; padding:12px 16px; border-radius:8px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;"></div>
+
+        <div style="background:#14141c; border:1px solid var(--border-color); padding:16px; border-radius:8px; margin-bottom:16px;">
+            <h4 style="color:#fff; margin-bottom:10px;">💸 轉帳紅貓幣給其他玩家</h4>
+            <div class="form-group">
+                <label>對方論壇帳號名稱（請輸入完全相符的暱稱）</label>
+                <input type="text" id="transferTarget" placeholder="例如：RedCatPlayer">
+            </div>
+            <div class="form-group">
+                <label>轉帳數量（紅貓幣）</label>
+                <input type="number" id="transferAmount" min="1" placeholder="請輸入欲轉帳的紅貓幣數量">
+            </div>
+            <div class="form-group">
+                <label>交易備註（選填）</label>
+                <input type="text" id="transferNote" placeholder="例如：購買遊戲內物資、活動合作...">
+            </div>
+            <button class="btn-primary" style="width:100%; padding:10px;" id="transferBtn" onclick="submitTransfer()">確認轉帳紅貓幣</button>
+        </div>
+
+        <h4 style="color:var(--text-muted); margin-bottom:8px;">📜 近期紅貓幣交易紀錄（最近 15 筆）</h4>
+        <div id="transferHistory" style="background:#121218; border:1px solid var(--border-color); border-radius:8px; max-height:220px; overflow-y:auto;">
+            <div style="padding:12px; color:var(--text-muted); font-size:13px; text-align:center;">載入中...</div>
+        </div>
+    </div>
+</div>
 <script>
     const SUPABASE_URL = 'https://fjvaikmejlrltxicfkww.supabase.co';
     const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZqdmFpa21lamxybHR4aWNma3d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwNjk4MjYsImV4cCI6MjExMzY0NTgyNn0.sN1Q3JCwGMZJzl1De2ddNeVDXFCB_5WTf3Q1CC0og8U';
@@ -321,7 +390,7 @@
 
     function renderRoleBadge(roleKey) {
         const r = ROLE_CONFIG[roleKey] || ROLE_CONFIG.player;
-        return `<span class="role-badge ${r.cls}">${r.icon} ${r.label} (${r.perm})</span>`;
+        return '<span class="role-badge ' + r.cls + '">' + r.icon + ' ' + r.label + ' (' + r.perm + ')</span>';
     }
 
     async function init() {
@@ -350,18 +419,18 @@
             const today = new Date().toISOString().split('T')[0];
             const checkedToday = currentProfile.last_checkin === today;
 
-            userBar.innerHTML = `
-                <div class="coin-badge" title="紅貓幣餘額">
-                    <span class="redcat-coin-icon">貓</span>
-                    <span>${currentProfile.redcat_coins} 紅貓幣</span>
-                </div>
-                ${renderRoleBadge(currentProfile.role)}
-                <span style="font-weight:bold;">${escapeHtml(currentProfile.username)}</span>
-                <span style="font-size:12px; color:var(--text-muted);">(累計:${currentProfile.post_count}篇)</span>
-                <button class="btn-outline btn-sm" onclick="logout()">登出</button>
-            `;
+            userBar.innerHTML =
+                '<div class="coin-badge" title="紅貓幣餘額">' +
+                    '<span class="redcat-coin-icon">貓</span>' +
+                    '<span>' + currentProfile.redcat_coins + ' 紅貓幣</span>' +
+                '</div>' +
+                renderRoleBadge(currentProfile.role) +
+                '<span style="font-weight:bold;">' + escapeHtml(currentProfile.username) + '</span>' +
+                '<span style="font-size:12px; color:var(--text-muted);">(累計:' + currentProfile.post_count + '篇)</span>' +
+                '<button class="btn-primary btn-sm" style="background:#b45309;" onclick="openMemberModal()">👤 成員中心 / 交易</button>' +
+                '<button class="btn-outline btn-sm" onclick="logout()">登出</button>';
 
-            streakInfo.textContent = `目前連續簽到：${currentProfile.streak_days} / 7 天`;
+            streakInfo.textContent = '目前連續簽到：' + currentProfile.streak_days + ' / 7 天';
             checkinBtn.disabled = checkedToday;
             checkinBtn.textContent = checkedToday ? '✅ 今日已完成簽到' : '📅 立即簽到 (+1 紅貓幣)';
 
@@ -369,11 +438,10 @@
                 opt.style.display = currentProfile.perm_level >= 600 ? 'block' : 'none';
             });
         } else {
-            userBar.innerHTML = `
-                ${renderRoleBadge('guest')}
-                <button class="btn-outline" onclick="openAuthModal('login')">登入</button>
-                <button class="btn-primary" onclick="openAuthModal('register')">註冊會員</button>
-            `;
+            userBar.innerHTML =
+                renderRoleBadge('guest') +
+                '<button class="btn-outline" onclick="openAuthModal(\'login\')">登入</button>' +
+                '<button class="btn-primary" onclick="openAuthModal(\'register\')">註冊會員</button>';
             streakInfo.textContent = '登入後即可進行每日簽到';
             checkinBtn.disabled = true;
             checkinBtn.textContent = '請先登入會員';
@@ -443,8 +511,8 @@
         document.querySelectorAll('.channel-tab').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         loadPosts();
-	}
-	
+    }
+
     async function loadPosts() {
         const listEl = document.getElementById('postList');
         let query = db.from('posts')
@@ -466,13 +534,21 @@
             return;
         }
 
-        listEl.innerHTML = posts.map(p => 
-            '<div class="post-item" onclick="viewPost(' + p.id + ')">' +
+        listEl.innerHTML = posts.map(p => {
+            let redeemBadge = '';
+            if (p.channel === 'redeem' && p.exchange_amount > 0) {
+                redeemBadge = p.exchange_claimed
+                    ? '<span class="tag-feat" style="background:#10b981; color:#fff;">✅ 已核銷取走 ' + p.exchange_amount + ' 幣</span>'
+                    : '<span class="tag-feat" style="background:#3b82f6; color:#fff;">⏳ 申請兌換 ' + p.exchange_amount + ' 幣</span>';
+            }
+
+            return '<div class="post-item" onclick="viewPost(' + p.id + ')">' +
                 '<div class="post-tags">' +
                     (p.is_pinned ? '<span class="tag-pin">📌 置頂</span>' : '') +
                     (p.is_featured ? '<span class="tag-feat">⭐ 精華</span>' : '') +
                     (p.awarded_coins > 0 ? '<span class="tag-feat" style="background:#e63946; color:#fff;">🐱 獲賞 ' + p.awarded_coins + ' 幣</span>' : '') +
                     (p.rp_total > 0 ? '<span class="tag-feat" style="background:#d90429; color:#ffd166;">🧧 紅包活動</span>' : '') +
+                    redeemBadge +
                     '<span class="tag-chan">' + (CHANNEL_NAMES[p.channel] || p.channel) + '</span>' +
                 '</div>' +
                 '<div class="post-title">' + escapeHtml(p.title) + '</div>' +
@@ -480,10 +556,11 @@
                     renderRoleBadge(p.profiles?.role) +
                     '<span>' + escapeHtml(p.profiles?.username || '未知玩家') + '</span>' +
                     '<span>• ' + new Date(p.created_at).toLocaleString('zh-TW') + '</span>' +
+                    (p.updated_at ? '<span>(已編輯)</span>' : '') +
                     (p.image_url ? '<span>🖼️ 附圖</span>' : '') +
                 '</div>' +
-            '</div>'
-        ).join('');
+            '</div>';
+        }).join('');
     }
 
     function openPostModal() {
@@ -491,7 +568,13 @@
             showToast('遊客無權發文，請先註冊並登入會員！');
             return openAuthModal('login');
         }
+        onPostChannelChange();
         document.getElementById('postModal').classList.add('open');
+    }
+
+    function onPostChannelChange() {
+        const chan = document.getElementById('postChannel').value;
+        document.getElementById('redeemAmountGroup').style.display = (chan === 'redeem') ? 'block' : 'none';
     }
 
     async function createPost() {
@@ -502,8 +585,17 @@
         const btn = document.getElementById('submitPostBtn');
         const rpTotal = parseInt(document.getElementById('rpTotal')?.value || '0', 10);
         const rpCount = parseInt(document.getElementById('rpCount')?.value || '0', 10);
+        const exchangeAmount = channel === 'redeem' ? parseInt(document.getElementById('postExchangeAmount').value || '0', 10) : 0;
 
         if (!title || !content) return showToast('請填寫標題與內容！');
+        if (channel === 'redeem') {
+            if (isNaN(exchangeAmount) || exchangeAmount <= 0) {
+                return showToast('官方兌換文章請輸入有效的申請紅貓幣數量！');
+            }
+            if ((currentProfile?.redcat_coins || 0) < exchangeAmount) {
+                return showToast('你目前的紅貓幣餘額不足 ' + exchangeAmount + ' 枚，無法提出此兌換申請！');
+            }
+        }
         if (rpTotal > 0 && rpCount <= 0) return showToast('設定紅包金額時，份數必須大於 0！');
         if (rpTotal > 0 && rpTotal < rpCount) return showToast('紅包總金額不可小於紅包份數（每人至少需 1 枚）！');
 
@@ -537,7 +629,9 @@
             rp_total: rpTotal,
             rp_remaining: rpTotal,
             rp_count: rpCount,
-            rp_left_count: rpCount
+            rp_left_count: rpCount,
+            exchange_amount: exchangeAmount,
+            exchange_claimed: false
         });
 
         btn.disabled = false;
@@ -547,6 +641,7 @@
 
         document.getElementById('postTitle').value = '';
         document.getElementById('postContent').value = '';
+        document.getElementById('postExchangeAmount').value = '';
         if (document.getElementById('rpTotal')) document.getElementById('rpTotal').value = '0';
         if (document.getElementById('rpCount')) document.getElementById('rpCount').value = '0';
         fileInput.value = '';
@@ -556,95 +651,327 @@
         updateUIByUser();
         loadPosts();
     }
-	
-	async function viewPost(postId) {
+
+    function el(tag, attrs, children) {
+        const node = document.createElement(tag);
+        if (attrs) {
+            Object.keys(attrs).forEach(k => {
+                if (k === 'style') node.style.cssText = attrs[k];
+                else if (k === 'className') node.className = attrs[k];
+                else if (k.startsWith('on')) node[k.toLowerCase()] = attrs[k];
+                else node.setAttribute(k, attrs[k]);
+            });
+        }
+        (children || []).forEach(c => {
+            if (typeof c === 'string') node.appendChild(document.createTextNode(c));
+            else if (c) node.appendChild(c);
+        });
+        return node;
+    }
+
+    async function viewPost(postId) {
         const { data: post } = await db.from('posts').select('*, profiles(username, role)').eq('id', postId).single();
         if (!post) return;
 
         const perm = currentProfile?.perm_level || 1;
         const isAuthor = currentUser && currentUser.id === post.author_id;
-        let adminHtml = '';
+        const viewArea = document.getElementById('viewPostArea');
+        viewArea.innerHTML = '';
 
-        // 管理員 (600以上) 給予作者紅貓幣按鈕 (不能打賞自己)
-        if (perm >= 600 && !isAuthor) {
-            adminHtml += '<button class="btn-primary btn-sm" style="background:#d97706;" onclick="awardAuthorCoins(' + post.id + ')">🎁 給予作者紅貓幣</button>';
-        }
-        if (perm >= 600) {
-            adminHtml += '<button class="btn-outline btn-sm" onclick="togglePostFlag(' + post.id + ', \'is_pinned\', ' + (!post.is_pinned) + ')">' + (post.is_pinned ? '取消置頂' : '📌 設為置頂') + '</button>';
-        }
-        if (perm >= 400) {
-            adminHtml += '<button class="btn-outline btn-sm" onclick="toggleFeatured(' + post.id + ', ' + (!post.is_featured) + ')">' + (post.is_featured ? '取消精華' : '⭐ 設為精華') + '</button>';
-        }
-        if (isAuthor || perm >= 600) {
-            adminHtml += '<button class="btn-primary btn-sm" onclick="deletePost(' + post.id + ')">🗑️ 刪除文章</button>';
+        // 標籤列
+        const tagsDiv = el('div', { className: 'post-tags' });
+        if (post.is_pinned) tagsDiv.appendChild(el('span', { className: 'tag-pin' }, ['📌 置頂']));
+        if (post.is_featured) tagsDiv.appendChild(el('span', { className: 'tag-feat' }, ['⭐ 精華']));
+        if (post.awarded_coins > 0) tagsDiv.appendChild(el('span', { className: 'tag-feat', style: 'background:#e63946; color:#fff;' }, ['🐱 累計獲賞 ' + post.awarded_coins + ' 紅貓幣']));
+        tagsDiv.appendChild(el('span', { className: 'tag-chan' }, [CHANNEL_NAMES[post.channel] || post.channel]));
+        viewArea.appendChild(tagsDiv);
+
+        // 標題與作者資訊
+        viewArea.appendChild(el('h2', { style: 'margin-bottom:8px;' }, [post.title]));
+        const metaDiv = el('div', { className: 'post-meta' });
+        const roleWrap = el('span');
+        roleWrap.innerHTML = renderRoleBadge(post.profiles?.role);
+        metaDiv.appendChild(roleWrap);
+        metaDiv.appendChild(el('span', null, [post.profiles?.username || '未知玩家']));
+        metaDiv.appendChild(el('span', null, ['• ' + new Date(post.created_at).toLocaleString('zh-TW')]));
+        if (post.updated_at) metaDiv.appendChild(el('span', null, ['• 最後編輯於 ' + new Date(post.updated_at).toLocaleString('zh-TW')]));
+        viewArea.appendChild(metaDiv);
+
+        // 官方兌換區塊
+        if (post.channel === 'redeem' && post.exchange_amount > 0) {
+            const redeemBox = el('div', { className: 'redeem-box' });
+            redeemBox.appendChild(el('div', { style: 'font-size:15px; font-weight:bold; color:#93c5fd; margin-bottom:6px;' }, ['💎 官方兌換申請單']));
+            redeemBox.appendChild(el('div', { style: 'font-size:14px; color:#e2e8f0;' }, ['玩家申請扣除數量：' + post.exchange_amount + ' 枚紅貓幣']));
+            if (post.exchange_claimed) {
+                redeemBox.appendChild(el('div', { style: 'margin-top:8px; color:#10b981; font-weight:bold;' }, ['✅ 管理員已完成發放並取走 ' + post.exchange_amount + ' 枚紅貓幣']));
+            } else if (perm >= 600) {
+                redeemBox.appendChild(el('button', {
+                    className: 'btn-primary',
+                    style: 'background:#2563eb; margin-top:10px; padding:8px 16px;',
+                    onclick: () => claimExchangeCoins(post.id)
+                }, ['💰 確認發放遊戲獎勵並取走 ' + post.exchange_amount + ' 枚紅貓幣']));
+            } else {
+                redeemBox.appendChild(el('div', { style: 'margin-top:8px; color:#fbbf24; font-size:13px;' }, ['⏳ 等待 GM / 板管審核發放中（請保持帳戶內至少有 ' + post.exchange_amount + ' 枚紅貓幣）']));
+            }
+            viewArea.appendChild(redeemBox);
         }
 
-        // 若為紅包活動文，渲染搶紅包卡片與領取紀錄
-        let rpHtml = '';
+        // 文章內文
+        viewArea.appendChild(el('div', { className: 'post-body' }, [post.content]));
+
+        // 紅包活動區塊
         if (post.rp_total > 0) {
             const { data: claims } = await db.from('red_packet_claims').select('amount, profiles(username)').eq('post_id', postId).order('created_at', { ascending: false });
             const myClaim = currentUser ? (claims || []).find(c => c.profiles?.username === currentProfile?.username) : null;
             const isEmpty = post.rp_left_count <= 0 || post.rp_remaining <= 0;
 
             let btnText = '🧧 立即搶紅包（剩餘 ' + post.rp_left_count + ' / ' + post.rp_count + ' 份）';
-            let btnDisabled = '';
-            if (!currentUser) {
-                btnText = '請先登入會員才能搶紅包';
-                btnDisabled = 'disabled';
-            } else if (myClaim) {
-                btnText = '✅ 你已搶到 ' + myClaim.amount + ' 枚紅貓幣';
-                btnDisabled = 'disabled';
-            } else if (isEmpty) {
-                btnText = '🧧 紅包已全數搶光';
-                btnDisabled = 'disabled';
+            let btnDisabled = false;
+            if (!currentUser) { btnText = '請先登入會員才能搶紅包'; btnDisabled = true; }
+            else if (myClaim) { btnText = '✅ 你已搶到 ' + myClaim.amount + ' 枚紅貓幣'; btnDisabled = true; }
+            else if (isEmpty) { btnText = '🧧 紅包已全數搶光'; btnDisabled = true; }
+
+            const rpBox = el('div', { style: 'background:linear-gradient(135deg, #4a0e17, #260b10); border:1.5px solid #ffd166; border-radius:10px; padding:16px; margin:16px 0; text-align:center;' });
+            rpBox.appendChild(el('div', { style: 'font-size:17px; font-weight:bold; color:#ffd166;' }, ['🧧 紅貓多元伺服器 — 幸運紅包活動']));
+            rpBox.appendChild(el('div', { style: 'font-size:13px; color:#ffccd5; margin:4px 0 12px;' }, ['總獎池：' + post.rp_total + ' 枚紅貓幣 ｜ 共 ' + post.rp_count + ' 份（隨機金額）']));
+            const rpBtn = el('button', {
+                className: 'btn-primary',
+                style: 'background:linear-gradient(90deg, #f59e0b, #d97706); color:#000; font-size:15px; padding:10px 24px;',
+                onclick: () => grabRedPacket(post.id)
+            }, [btnText]);
+            if (btnDisabled) rpBtn.disabled = true;
+            rpBox.appendChild(rpBtn);
+
+            if (claims && claims.length > 0) {
+                rpBox.appendChild(el('div', { style: 'margin-top:10px; font-size:12px; color:#ffccd5; text-align:left; max-height:100px; overflow-y:auto;' }, [
+                    '🎉 手氣榜：' + claims.map(c => (c.profiles?.username || '玩家') + ' 搶到 ' + c.amount + ' 枚').join('、')
+                ]));
             }
-
-            const claimListText = (claims && claims.length > 0)
-                ? '<div style="margin-top:10px; font-size:12px; color:#ffccd5; text-align:left; max-height:100px; overflow-y:auto;">🎉 <strong>手氣榜：</strong>' + claims.map(c => escapeHtml(c.profiles?.username) + ' 搶到 ' + c.amount + ' 枚').join('、') + '</div>'
-                : '';
-
-            rpHtml = 
-                '<div style="background:linear-gradient(135deg, #4a0e17, #260b10); border:1.5px solid #ffd166; border-radius:10px; padding:16px; margin:16px 0; text-align:center;">' +
-                    '<div style="font-size:17px; font-weight:bold; color:#ffd166;">🧧 紅貓多元伺服器 — 幸運紅包活動</div>' +
-                    '<div style="font-size:13px; color:#ffccd5; margin:4px 0 12px;">總獎池：' + post.rp_total + ' 枚紅貓幣 ｜ 共 ' + post.rp_count + ' 份（隨機金額）</div>' +
-                    '<button class="btn-primary" style="background:linear-gradient(90deg, #f59e0b, #d97706); color:#000; font-size:15px; padding:10px 24px;" onclick="grabRedPacket(' + post.id + ')" ' + btnDisabled + '>' + btnText + '</button>' +
-                    claimListText +
-                '</div>';
+            viewArea.appendChild(rpBox);
         }
 
-        const imgHtml = post.image_url ? '<img src="' + post.image_url + '" class="post-img" alt="文章附圖">' : '';
-        const actionsHtml = adminHtml ? '<div class="admin-actions">' + adminHtml + '</div>' : '';
+        // 附圖
+        if (post.image_url) {
+            viewArea.appendChild(el('img', { src: post.image_url, className: 'post-img', alt: '文章附圖' }));
+        }
 
-        document.getElementById('viewPostArea').innerHTML = 
-            '<div class="post-tags">' +
-                (post.is_pinned ? '<span class="tag-pin">📌 置頂</span>' : '') +
-                (post.is_featured ? '<span class="tag-feat">⭐ 精華</span>' : '') +
-                (post.awarded_coins > 0 ? '<span class="tag-feat" style="background:#e63946; color:#fff;">🐱 累計獲賞 ' + post.awarded_coins + ' 紅貓幣</span>' : '') +
-                '<span class="tag-chan">' + CHANNEL_NAMES[post.channel] + '</span>' +
-            '</div>' +
-            '<h2 style="margin-bottom:8px;">' + escapeHtml(post.title) + '</h2>' +
-            '<div class="post-meta">' +
-                renderRoleBadge(post.profiles?.role) +
-                '<span>' + escapeHtml(post.profiles?.username) + '</span>' +
-                '<span>• ' + new Date(post.created_at).toLocaleString('zh-TW') + '</span>' +
-            '</div>' +
-            '<div class="post-body">' + escapeHtml(post.content) + '</div>' +
-            rpHtml +
-            imgHtml +
-            actionsHtml;
+        // 玩家打賞區塊（單篇上限 20 枚）
+        if (currentUser && !isAuthor) {
+            const { data: myTips } = await db.from('post_tips').select('amount').eq('post_id', postId).eq('sender_id', currentUser.id);
+            const tippedTotal = (myTips || new Array()).reduce((sum, item) => sum + item.amount, 0);
+            const remainingQuota = Math.max(0, 20 - tippedTotal);
+            const tipBox = el('div', { className: 'tip-box' });
 
+            if (remainingQuota > 0) {
+                const headerRow = el('div', { style: 'display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;' }, [
+                    el('span', { style: 'font-size:14px; color:#ffd166; font-weight:bold;' }, ['🪙 打賞紅貓幣支持作者（從個人餘額扣除）']),
+                    el('span', { style: 'font-size:12px; color:var(--text-muted);' }, ['本篇你已打賞 ' + tippedTotal + ' / 20 枚（剩餘額度：' + remainingQuota + ' 枚）'])
+                ]);
+                tipBox.appendChild(headerRow);
+
+                const btnRow = el('div', { className: 'tip-quick-btns' });
+                const quickAmounts = new Array(1, 5, 10, 20);
+                quickAmounts.forEach(amt => {
+                    if (remainingQuota >= amt) {
+                        btnRow.appendChild(el('button', { className: 'tip-btn', onclick: () => tipAuthor(post.id, amt) }, ['+' + amt + ' 枚']));
+                    }
+                });
+                const customInput = el('input', { type: 'number', id: 'customTipAmount', min: '1', max: String(remainingQuota), placeholder: '自訂(1~' + remainingQuota + ')', style: 'width:120px; padding:5px 8px;' });
+                const customBtn = el('button', { className: 'btn-primary btn-sm', onclick: () => tipAuthorCustom(post.id) }, ['打賞']);
+                btnRow.appendChild(customInput);
+                btnRow.appendChild(customBtn);
+                tipBox.appendChild(btnRow);
+            } else {
+                tipBox.appendChild(el('div', { style: 'font-size:13px; color:var(--text-muted); text-align:center;' }, ['🪙 你在此篇文章已達單篇最高打賞上限（20 / 20 枚紅貓幣），感謝你的支持！']));
+            }
+            viewArea.appendChild(tipBox);
+        }
+
+        // 操作按鈕列（編輯、系統發幣、置頂、精華、刪除）
+        const actionRow = el('div', { className: 'admin-actions' });
+        if (isAuthor || perm >= 600) {
+            actionRow.appendChild(el('button', { className: 'btn-outline btn-sm', style: 'border-color:#f4a261; color:#f4a261;', onclick: () => openEditModal(post.id) }, ['✏️ 編輯文章']));
+        }
+        if (perm >= 600 && !isAuthor) {
+            actionRow.appendChild(el('button', { className: 'btn-primary btn-sm', style: 'background:#d97706;', onclick: () => awardAuthorCoins(post.id) }, ['🎁 系統給予紅貓幣']));
+        }
+        if (perm >= 600) {
+            actionRow.appendChild(el('button', { className: 'btn-outline btn-sm', onclick: () => togglePostFlag(post.id, 'is_pinned', !post.is_pinned) }, [post.is_pinned ? '取消置頂' : '📌 設為置頂']));
+        }
+        if (perm >= 400) {
+            actionRow.appendChild(el('button', { className: 'btn-outline btn-sm', onclick: () => toggleFeatured(post.id, !post.is_featured) }, [post.is_featured ? '取消精華' : '⭐ 設為精華']));
+        }
+        if (isAuthor || perm >= 600) {
+            actionRow.appendChild(el('button', { className: 'btn-primary btn-sm', onclick: () => deletePost(post.id) }, ['🗑️ 刪除文章']));
+        }
+        if (actionRow.children.length > 0) viewArea.appendChild(actionRow);
+
+        // 回覆表單區
         const replyFormArea = document.getElementById('replyFormArea');
+        replyFormArea.innerHTML = '';
         if (perm >= 10) {
-            replyFormArea.innerHTML = 
-                '<textarea id="replyInput" rows="3" placeholder="輸入您的回覆內容...（計入 550 篇資深晉升累計）"></textarea>' +
-                '<button class="btn-primary" style="margin-top:8px;" onclick="submitReply(' + post.id + ')">送出回覆</button>';
+            replyFormArea.appendChild(el('textarea', { id: 'replyInput', rows: '3', placeholder: '輸入您的回覆內容...（計入 550 篇資深晉升累計）' }));
+            replyFormArea.appendChild(el('button', { className: 'btn-primary', style: 'margin-top:8px;', onclick: () => submitReply(post.id) }, ['送出回覆']));
         } else {
-            replyFormArea.innerHTML = 
-                '<div style="padding:12px; background:#121218; border-radius:6px; color:var(--text-muted); font-size:13px; text-align:center;">💬 您目前為「遊客 (權限:1)」，僅能查看文章，註冊並登入後即可參與回覆！</div>';
+            replyFormArea.appendChild(el('div', { style: 'padding:12px; background:#121218; border-radius:6px; color:var(--text-muted); font-size:13px; text-align:center;' }, ['💬 您目前為「遊客 (權限:1)」，僅能查看文章，註冊並登入後即可參與回覆！']));
         }
 
         await loadReplies(postId);
         document.getElementById('viewModal').classList.add('open');
+    }
+
+    async function openEditModal(postId) {
+        const { data: post } = await db.from('posts').select('id, title, content').eq('id', postId).single();
+        if (!post) return;
+        document.getElementById('editPostId').value = post.id;
+        document.getElementById('editPostTitle').value = post.title;
+        document.getElementById('editPostContent').value = post.content;
+        document.getElementById('editModal').classList.add('open');
+    }
+
+    async function saveEditPost() {
+        const postId = document.getElementById('editPostId').value;
+        const title = document.getElementById('editPostTitle').value.trim();
+        const content = document.getElementById('editPostContent').value.trim();
+        const btn = document.getElementById('saveEditBtn');
+
+        if (!title || !content) return showToast('標題與內容不可為空！');
+
+        btn.disabled = true;
+        btn.textContent = '儲存中...';
+
+        const { error } = await db.from('posts').update({
+            title,
+            content,
+            updated_at: new Date().toISOString()
+        }).eq('id', postId);
+
+        btn.disabled = false;
+        btn.textContent = '💾 儲存修改';
+
+        if (error) return showToast('修改失敗：' + error.message);
+
+        closeModal('editModal');
+        showToast('✅ 文章內容已更新！');
+        viewPost(parseInt(postId, 10));
+        loadPosts();
+    }
+	 async function tipAuthor(postId, amount) {
+        if (!confirm('確定要從個人帳戶花費 ' + amount + ' 枚紅貓幣打賞給這篇文章的作者嗎？')) return;
+        const { data, error } = await db.rpc('tip_post', { p_post_id: postId, p_amount: amount });
+        if (error) return showToast('打賞失敗：' + error.message);
+        showToast(data.msg);
+        if (data.success) {
+            await loadProfile();
+            updateUIByUser();
+            viewPost(postId);
+            loadPosts();
+        }
+    }
+
+    function tipAuthorCustom(postId) {
+        const val = parseInt(document.getElementById('customTipAmount').value || '0', 10);
+        if (isNaN(val) || val <= 0 || val > 20) return showToast('請輸入 1 到 20 之間的打賞金額！');
+        tipAuthor(postId, val);
+    }
+
+    async function claimExchangeCoins(postId) {
+        if (!confirm('確定已發放遊戲獎勵，並立即從該玩家帳戶扣除這筆申請的紅貓幣嗎？')) return;
+        const { data, error } = await db.rpc('claim_exchange_coins', { p_post_id: postId });
+        if (error) return showToast('核銷失敗：' + error.message);
+        showToast(data.msg);
+        if (data.success) {
+            await loadProfile();
+            updateUIByUser();
+            viewPost(postId);
+            loadPosts();
+        }
+    }
+
+    async function openMemberModal() {
+        if (!currentUser || !currentProfile) return openAuthModal('login');
+        await loadProfile();
+        updateUIByUser();
+        const walletInfo = document.getElementById('memberWalletInfo');
+        walletInfo.innerHTML = '';
+        walletInfo.appendChild(el('div', null, [
+            el('div', { style: 'font-size:12px; color:var(--text-muted);' }, ['目前登入帳號']),
+            el('div', { style: 'font-weight:bold; font-size:15px;' }, [currentProfile.username])
+        ]));
+        walletInfo.appendChild(el('div', { style: 'text-align:right;' }, [
+            el('div', { style: 'font-size:12px; color:var(--text-muted);' }, ['可交易紅貓幣餘額']),
+            el('div', { style: 'font-weight:bold; font-size:18px; color:#ffd166;' }, ['🐱 ' + currentProfile.redcat_coins + ' 枚'])
+        ]));
+        document.getElementById('memberModal').classList.add('open');
+        loadTransferHistory();
+    }
+
+    async function submitTransfer() {
+        const target = document.getElementById('transferTarget').value.trim();
+        const amount = parseInt(document.getElementById('transferAmount').value || '0', 10);
+        const note = document.getElementById('transferNote').value.trim();
+        const btn = document.getElementById('transferBtn');
+
+        if (!target) return showToast('請輸入對方的論壇帳號名稱！');
+        if (isNaN(amount) || amount <= 0) return showToast('請輸入大於 0 的轉帳數量！');
+        if (!confirm('確定要轉帳 ' + amount + ' 枚紅貓幣給「' + target + '」嗎？轉出後無法撤回！')) return;
+
+        btn.disabled = true;
+        btn.textContent = '轉帳處理中...';
+
+        const { data, error } = await db.rpc('transfer_coins', {
+            p_receiver_username: target,
+            p_amount: amount,
+            p_note: note
+        });
+
+        btn.disabled = false;
+        btn.textContent = '確認轉帳紅貓幣';
+
+        if (error) return showToast('轉帳失敗：' + error.message);
+        showToast(data.msg);
+        if (data.success) {
+            document.getElementById('transferTarget').value = '';
+            document.getElementById('transferAmount').value = '';
+            document.getElementById('transferNote').value = '';
+            await loadProfile();
+            updateUIByUser();
+            openMemberModal();
+        }
+    }
+
+    async function loadTransferHistory() {
+        const historyEl = document.getElementById('transferHistory');
+        historyEl.innerHTML = '';
+        const { data: logs, error } = await db.from('coin_transfers')
+            .select('*, sender:profiles!coin_transfers_sender_id_fkey(username), receiver:profiles!coin_transfers_receiver_id_fkey(username)')
+            .or('sender_id.eq.' + currentUser.id + ',receiver_id.eq.' + currentUser.id)
+            .order('created_at', { ascending: false })
+            .limit(15);
+
+        if (error) {
+            historyEl.appendChild(el('div', { style: 'padding:12px; color:#f87171; font-size:13px;' }, ['無法讀取紀錄：' + error.message]));
+            return;
+        }
+        if (!logs || logs.length === 0) {
+            historyEl.appendChild(el('div', { style: 'padding:12px; color:var(--text-muted); font-size:13px; text-align:center;' }, ['目前尚無紅貓幣轉帳紀錄']));
+            return;
+        }
+
+        logs.forEach(item => {
+            const isOut = item.sender_id === currentUser.id;
+            const otherName = isOut ? (item.receiver?.username || '未知玩家') : (item.sender?.username || '未知玩家');
+            const leftCol = el('div', null, [
+                el('div', { style: 'font-weight:bold; color:#e2e8f0;' }, [isOut ? ('轉出給 ' + otherName) : ('收到來自 ' + otherName)])
+            ]);
+            if (item.note) leftCol.appendChild(el('div', { style: 'font-size:12px; color:var(--text-muted);' }, ['備註：' + item.note]));
+            leftCol.appendChild(el('div', { style: 'font-size:11px; color:var(--text-muted);' }, [new Date(item.created_at).toLocaleString('zh-TW')]));
+
+            const rightCol = el('div', { style: 'font-weight:bold; font-size:15px; color:' + (isOut ? '#f87171' : '#4ade80') + ';' }, [
+                (isOut ? '-' : '+') + item.amount + ' 枚'
+            ]);
+            historyEl.appendChild(el('div', { className: 'transfer-item' }, [leftCol, rightCol]));
+        });
     }
 
     async function awardAuthorCoins(postId) {
@@ -677,20 +1004,22 @@
     async function loadReplies(postId) {
         const { data: replies } = await db.from('replies').select('*, profiles(username, role)').eq('post_id', postId).order('created_at', { ascending: true });
         const listEl = document.getElementById('replyList');
+        listEl.innerHTML = '';
         if (!replies || replies.length === 0) {
-            listEl.innerHTML = '<p style="color:var(--text-muted); font-size:13px;">尚無回覆。</p>';
+            listEl.appendChild(el('p', { style: 'color:var(--text-muted); font-size:13px;' }, ['尚無回覆。']));
             return;
         }
-        listEl.innerHTML = replies.map(r => 
-            '<div class="reply-item">' +
-                '<div class="post-meta" style="margin-bottom:4px;">' +
-                    renderRoleBadge(r.profiles?.role) +
-                    '<strong>' + escapeHtml(r.profiles?.username) + '</strong>' +
-                    '<span>• ' + new Date(r.created_at).toLocaleString('zh-TW') + '</span>' +
-                '</div>' +
-                '<div style="font-size:14px; white-space:pre-wrap;">' + escapeHtml(r.content) + '</div>' +
-            '</div>'
-        ).join('');
+        replies.forEach(r => {
+            const roleSpan = el('span');
+            roleSpan.innerHTML = renderRoleBadge(r.profiles?.role);
+            const meta = el('div', { className: 'post-meta', style: 'margin-bottom:4px;' }, [
+                roleSpan,
+                el('strong', null, [r.profiles?.username || '未知玩家']),
+                el('span', null, ['• ' + new Date(r.created_at).toLocaleString('zh-TW')])
+            ]);
+            const body = el('div', { style: 'font-size:14px; white-space:pre-wrap;' }, [r.content]);
+            listEl.appendChild(el('div', { className: 'reply-item' }, [meta, body]));
+        });
     }
 
     async function submitReply(postId) {
@@ -743,7 +1072,9 @@
     function closeModal(id) { document.getElementById(id).classList.remove('open'); }
     function escapeHtml(str) {
         if (!str) return '';
-        return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+        return str.replace(/[&<>"']/g, function(m) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+        });
     }
 
     init();
