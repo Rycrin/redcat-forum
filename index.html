@@ -306,7 +306,17 @@
         <button class="btn-primary" style="width:100%; padding:10px;" id="submitPostBtn" onclick="createPost()">送出文章</button>
     </div>
 </div>
-
+<!-- 瀏覽文章彈窗 -->
+<div class="modal" id="viewModal">
+  <div class="modal-content">
+    <button class="modal-close" onclick="closeModal('viewModal')">✕</button>
+    <div id="viewPostArea"></div>
+    <hr style="border:0; border-top:1px solid var(--border-color); margin:20px 0;">
+    <h4 style="margin-bottom:12px; color:var(--text-main);">💬 留言回覆</h4>
+    <div id="replyList"></div>
+    <div id="replyFormArea" style="margin-top:16px;"></div>
+  </div>
+</div>
 <!-- 編輯文章彈窗 -->
 <div class="modal" id="editModal">
     <div class="modal-content">
