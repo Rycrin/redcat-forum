@@ -229,6 +229,19 @@
                 <li><span class="role-badge role-guest">💬 遊客 (1)</span> 僅限查看文章，無權回覆</li>
             </ul>
         </div>
+		
+<!-- ▼▼▼ 貼在這裡 ▼▼▼ -->
+<div class="sidebar-card" style="background: #1e222d; border: 1px solid #333a4d; border-radius: 10px; padding: 16px; margin-top: 16px;">
+  <h4 style="margin: 0 0 12px 0; color: #ff6b6b; display: flex; align-items: center; gap: 6px; font-size: 1.05rem;">
+    🏆 紅貓幣排行榜 TOP 10
+  </h4>
+  <ul id="coinLeaderboardList" style="list-style: none; padding: 0; margin: 0; font-size: 0.92rem;">
+    <li style="color: #888; text-align: center; padding: 8px 0;">載入排行榜中...</li>
+  </ul>
+</div>
+<!-- ▲▲▲ 貼在這裡 ▲▲▲ -->
+
+
     </aside>
 </div>
 
@@ -409,8 +422,78 @@
         const r = ROLE_CONFIG[roleKey] || ROLE_CONFIG.player;
         return '<span class="role-badge ' + r.cls + '">' + r.icon + ' ' + r.label + ' (' + r.perm + ')</span>';
     }
+    function renderRoleBadge(roleKey) {
+        const r = ROLE_CONFIG[roleKey] || ROLE_CONFIG.player;
+        return '<span class="role-badge ' + r.cls + '">' + r.icon + ' ' + r.label + ' (' + r.perm + ')</span>';
+    }
 
-    async function init() {
+    // ▼▼▼ 貼在這裡（第 425 行空行處）▼▼▼
+    function formatCoinUnit(num) {
+      const value = Number(num) || 0;
+      if (value < 1000) {
+        return parseFloat(value.toFixed(2)).toString();
+      }
+      const units = [
+        { threshold: 1e15, suffix: 'Q' },
+        { threshold: 1e12, suffix: 't' },
+        { threshold: 1e9,  suffix: 'b' },
+        { threshold: 1e6,  suffix: 'm' },
+        { threshold: 1e3,  suffix: 'k' }
+      ];
+      for (const unit of units) {
+        if (value >= unit.threshold) {
+          return parseFloat((value / unit.threshold).toFixed(2)).toString() + unit.suffix;
+        }
+      }
+      return value.toString();
+    }
+
+    async function loadCoinLeaderboard() {
+      const listEl = document.getElementById('coinLeaderboardList');
+      if (!listEl) return;
+
+      try {
+        // ⚠️ 請確認此處的 sb 與您上方初始化 Supabase 的變數名稱一致（可能是 sb 或 supabase）
+        const { data, error } = await db.rpc('get_coin_leaderboard');
+        if (error) throw error;
+
+        if (!data || data.length === 0) {
+          listEl.innerHTML = '<li style="color: #888; text-align: center;">目前尚無排行資料</li>';
+          return;
+        }
+
+        listEl.innerHTML = data.map((player, index) => {
+          const rank = index + 1;
+          let rankBadge = `<span style="color: #9aa0a6; font-weight: bold; width: 24px; display: inline-block;">#${rank}</span>`;
+          if (rank === 1) rankBadge = `<span style="width: 24px; display: inline-block;">🥇</span>`;
+          if (rank === 2) rankBadge = `<span style="width: 24px; display: inline-block;">🥈</span>`;
+          if (rank === 3) rankBadge = `<span style="width: 24px; display: inline-block;">🥉</span>`;
+
+          const safeName = String(player.username).replace(/[&<>"']/g, m => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+          }[m]));
+
+          return `
+            <li style="display: flex; justify-content: space-between; align-items: center; padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <div style="display: flex; align-items: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                ${rankBadge}
+                <span style="color: #e8eaed; font-weight: ${rank <= 3 ? 'bold' : 'normal'};">${safeName}</span>
+              </div>
+              <span style="color: #ffd166; font-weight: bold; font-family: monospace; font-size: 0.95rem; margin-left: 8px;">
+                🔴 ${formatCoinUnit(player.redcat_coins)}
+              </span>
+            </li>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error('載入排行榜失敗:', err);
+        listEl.innerHTML = '<li style="color: #ff6b6b; text-align: center; font-size: 0.85rem;">無法載入排行榜</li>';
+      }
+    }
+    // ▲▲▲ 貼到這裡為止 ▲▲▲
+
+     async function init() {
+        loadCoinLeaderboard(); // ◀◀ 在這裡加上這一行！
         const { data: { session } } = await db.auth.getSession();
         if (session) {
             currentUser = session.user;
